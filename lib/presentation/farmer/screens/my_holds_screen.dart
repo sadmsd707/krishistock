@@ -203,7 +203,7 @@ class _MyHoldsScreenState extends ConsumerState<MyHoldsScreen> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                '${shop?.name ?? res.shopId} • ${res.qty} ${l10n.unitLabel(product?.unit ?? 'bag')} • ₹${res.totalAmount.toStringAsFixed(0)}',
+                                '${shop?.name ?? res.shopId} • ${res.qty} ${l10n.unitLabel(product?.unit ?? 'bag', count: res.qty)} • ₹${res.totalAmount.toStringAsFixed(0)}',
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,

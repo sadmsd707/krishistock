@@ -205,17 +205,18 @@ class AppLocalizations {
     );
   }
 
-  String unitLabel(String unit) {
+  String unitLabel(String unit, {int count = 2}) {
+    final singular = count == 1;
     switch (unit.toLowerCase()) {
       case 'bag':
       case 'bags':
-        return _tr('bags', 'बोरी', 'बॅग');
+        return _tr(singular ? 'bag' : 'bags', 'बोरी', 'बॅग');
       case 'bottle':
       case 'bottles':
-        return _tr('bottles', 'बोतल', 'बाटली');
+        return _tr(singular ? 'bottle' : 'bottles', 'बोतल', 'बाटली');
       case 'packet':
       case 'packets':
-        return _tr('packets', 'पैकेट', 'पॅकेट');
+        return _tr(singular ? 'packet' : 'packets', 'पैकेट', 'पॅकेट');
       default:
         return unit;
     }

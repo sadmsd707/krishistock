@@ -180,6 +180,7 @@ class AppTheme {
         backgroundColor: AppColors.lightGreen,
         selectedColor: AppColors.primaryGreen,
         disabledColor: AppColors.warmCream,
+        checkmarkColor: Colors.white,
         labelStyle: const TextStyle(
           color: AppColors.charcoal,
           fontSize: 13.5,

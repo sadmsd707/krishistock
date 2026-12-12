@@ -259,7 +259,7 @@ class _SellerReservationsScreenState
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      '${product?.displayTitle ?? res.productId}\n${res.qty} ${l10n.unitLabel(product?.unit ?? 'bag')}  •  ₹${res.totalAmount.toStringAsFixed(0)}',
+                                      '${product?.displayTitle ?? res.productId}\n${res.qty} ${l10n.unitLabel(product?.unit ?? 'bag', count: res.qty)}  •  ₹${res.totalAmount.toStringAsFixed(0)}',
                                       style: const TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,

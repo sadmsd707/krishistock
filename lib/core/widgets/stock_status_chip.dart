@@ -49,7 +49,10 @@ class StockStatusChip extends StatelessWidget {
           const SizedBox(width: 5),
           Flexible(
             child: Text(
-              l10n.bagsAvailable(liveStock, l10n.unitLabel(unit)),
+              l10n.bagsAvailable(
+                liveStock,
+                l10n.unitLabel(unit, count: liveStock),
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

@@ -459,6 +459,7 @@ class _ShopDetailHoldScreenState extends ConsumerState<ShopDetailHoldScreen> {
                             max: selectedOffer.liveStock,
                             unitText: l10n.unitLabel(
                               selectedOffer.product.unit,
+                              count: _qty.clamp(1, selectedOffer.liveStock),
                             ),
                             onDecrement: () {
                               if (_qty > 1) {
@@ -614,7 +615,7 @@ class _HoldConfirmationCard extends StatelessWidget {
                 child: Text(
                   l10n.reservedConfirmation(
                     reservation.qty,
-                    l10n.unitLabel(unit),
+                    l10n.unitLabel(unit, count: reservation.qty),
                     reservation.farmerName,
                     validTimeStr,
                   ),

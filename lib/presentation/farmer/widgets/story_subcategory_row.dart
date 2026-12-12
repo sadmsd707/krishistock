@@ -49,6 +49,16 @@ class StorySubcategoryRow extends StatelessWidget {
         return Icons.health_and_safety_outlined;
       case 'Sucking Pest':
         return Icons.pest_control_rounded;
+      case 'Pre-Emergent':
+        return Icons.timelapse_rounded;
+      case 'Post-Emergent':
+        return Icons.spa_outlined;
+      case 'Glyphosate':
+        return Icons.cleaning_services_outlined;
+      case 'Selective':
+        return Icons.filter_center_focus_rounded;
+      case 'Broadleaf':
+        return Icons.eco_outlined;
       default:
         return Icons.yard_rounded;
     }

@@ -339,14 +339,16 @@ class _NearbyAgroMapCard extends StatelessWidget {
                       final shop = entry.shop;
                       final dLat = shop.latitude - farmerLat;
                       final dLng = shop.longitude - farmerLng;
-                      final angle = math.atan2(-dLat, dLng);
-                      final radius = (entry.distKm.clamp(0.8, 12.0) / 12.0) *
-                          (math.min(w, h) * 0.36) +
-                          (idx * 4.0);
+                      final baseAngle = math.atan2(-dLat, dLng);
+                      final angle = baseAngle + (idx.isEven ? 0.25 : -0.32) * (idx * 0.6);
+                      final maxR = math.min(w, h) * 0.40;
+                      final radius = 34.0 +
+                          (entry.distKm.clamp(0.8, 12.0) / 12.0) * (maxR - 34.0) +
+                          (idx * 8.0);
                       final px = (center.dx + math.cos(angle) * radius)
-                          .clamp(24.0, w - 90.0);
+                          .clamp(16.0, w - 92.0);
                       final py = (center.dy + math.sin(angle) * radius)
-                          .clamp(20.0, h - 42.0);
+                          .clamp(18.0, h - 42.0);
                       final isSel = shop.id == selectedShopId;
                       final isOpen = shop.isOpenNow();
 
