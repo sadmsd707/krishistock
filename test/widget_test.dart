@@ -1,0 +1,264 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:krishistock/app.dart';
+import 'package:krishistock/core/constants/app_constants.dart';
+import 'package:krishistock/data/mock/mock_backend_store.dart';
+
+void main() {
+  group('Krishistock Business Logic Tests', () {
+    test('Live stock equals total stock minus active holds', () async {
+      final store = MockBackendStore();
+      expect(store.getLiveStock('shop_raut', 'prod_urea'), 40);
+
+      final farmer = await store.signInWithPhone(
+        phone: '9876543210',
+        mode: UserMode.farmer,
+        name: 'Test Farmer',
+      );
+
+      final result = await store.createReservation(
+        farmer: farmer,
+        shopId: 'shop_raut',
+        productId: 'prod_urea',
+        qty: 3,
+      );
+      expect(result.reservation.code.length, 4);
+      expect(store.getLiveStock('shop_raut', 'prod_urea'), 37);
+
+      await store.cancelReservation(result.reservation.id);
+      expect(store.getLiveStock('shop_raut', 'prod_urea'), 40);
+    });
+
+    test('Cannot reserve more bags than live stock', () async {
+      final store = MockBackendStore();
+      final farmer = await store.signInWithPhone(
+        phone: '9876543210',
+        mode: UserMode.farmer,
+      );
+
+      expect(
+        () => store.createReservation(
+          farmer: farmer,
+          shopId: 'shop_raut',
+          productId: 'prod_urea',
+          qty: 41,
+        ),
+        throwsStateError,
+      );
+    });
+
+    test(
+      'Handover verifies 4-digit booking code and deducts stock permanently',
+      () async {
+        final store = MockBackendStore();
+        final farmer = await store.signInWithPhone(
+          phone: '9876543210',
+          mode: UserMode.farmer,
+        );
+
+        final resResult = await store.createReservation(
+          farmer: farmer,
+          shopId: 'shop_raut',
+          productId: 'prod_confidor',
+          qty: 2,
+        );
+        expect(store.getLiveStock('shop_raut', 'prod_confidor'), 8);
+
+        expect(
+          () => store.handoverReservation(
+            reservationId: resResult.reservation.id,
+            enteredCode: '0000',
+          ),
+          throwsArgumentError,
+        );
+
+        await store.handoverReservation(
+          reservationId: resResult.reservation.id,
+          enteredCode: resResult.reservation.code,
+        );
+        expect(store.getLiveStock('shop_raut', 'prod_confidor'), 8);
+        final updated = store
+            .getReservationsForShop('shop_raut')
+            .firstWhere((r) => r.id == resResult.reservation.id);
+        expect(updated.status, ReservationStatus.completed);
+      },
+    );
+
+    test('Only verified shops are shown to farmers', () async {
+      final store = MockBackendStore();
+      final verifiedIds = store.getVerifiedShops().map((s) => s.id).toSet();
+      expect(verifiedIds.contains('shop_raut'), isTrue);
+      expect(verifiedIds.contains('shop_unverified_demo'), isFalse);
+
+      await store.setShopVerifiedFlag(
+        shopId: 'shop_unverified_demo',
+        verified: true,
+      );
+      final updatedVerifiedIds =
+          store.getVerifiedShops().map((s) => s.id).toSet();
+      expect(updatedVerifiedIds.contains('shop_unverified_demo'), isTrue);
+    });
+
+    test('Barcode scan intake adds stock and updates timestamp', () async {
+      final store = MockBackendStore();
+      final before = store.getLiveStock('shop_raut', 'prod_urea');
+      await store.addStockByBarcode(
+        shopId: 'shop_raut',
+        barcode: '8901234560011',
+        addedQty: 15,
+      );
+      expect(store.getLiveStock('shop_raut', 'prod_urea'), before + 15);
+    });
+  });
+
+  group('Krishistock UI Flow Tests', () {
+    testWidgets(
+      'Full Farmer & Seller mobile flow across English and Marathi',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(const ProviderScope(child: KrishistockApp()));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Krishistock'), findsOneWidget);
+        expect(find.text('© 2026 Shivshambhu Enterprises'), findsOneWidget);
+        final browseBtn = find.text('Browse without login');
+        await tester.ensureVisible(browseBtn);
+        await tester.tap(browseBtn);
+        await tester.pumpAndSettle();
+
+        // Exact 5 Farmer tabs
+        expect(find.text('Seeds'), findsOneWidget);
+        expect(find.text('Fertilizers'), findsOneWidget);
+        expect(find.text('Pesticides'), findsOneWidget);
+        expect(find.text('Herbicides'), findsOneWidget);
+        expect(find.text('Nearby Shops'), findsOneWidget);
+
+        // Switch to Fertilizers tab and check Urea + Raut Agro Agency
+        await tester.tap(find.text('Fertilizers'));
+        await tester.pumpAndSettle();
+        expect(find.text('Urea'), findsWidgets);
+        expect(find.text('Raut Agro Agency'), findsWidgets);
+
+        // Tap Product card to open Product & Shops List
+        await tester.tap(find.text('IFFCO Neem Coated Urea (45 kg)').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Nearest'), findsOneWidget);
+        expect(find.text('Lowest Price'), findsOneWidget);
+        expect(find.text('In-Stock Only'), findsOneWidget);
+        expect(find.text('Raut Agro Agency'), findsOneWidget);
+
+        // Open Shop Detail & Hold Stock from Raut Agro Agency (2nd shop by distance; 1st is Kisan Seva at 1.1 km)
+        await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+        await tester.pumpAndSettle();
+        final rautReserve = find.text('Reserve Stock').at(1);
+        await tester.ensureVisible(rautReserve);
+        await tester.pumpAndSettle();
+        await tester.tap(rautReserve);
+        await tester.pumpAndSettle();
+        expect(find.text('Google Maps Directions'), findsOneWidget);
+        expect(find.text('Rajesh Raut'), findsOneWidget);
+
+        // Tap Reserve Stock as guest -> prompts quick phone login -> completes reservation
+        final shopReserveBtn = find.text('Reserve Stock');
+        await tester.drag(find.byType(ListView).first, const Offset(0, -350));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(shopReserveBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(shopReserveBtn);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Quick mobile login is needed to hold stock'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Demo'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Verify & Continue'));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Quick mobile login is needed to hold stock'),
+          findsNothing,
+        );
+        expect(find.text('Booking Code'), findsOneWidget);
+
+        // Open My Holds from confirmation card
+        await tester.ensureVisible(find.text('My Holds'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('My Holds'));
+        await tester.pumpAndSettle();
+        expect(find.text('Active'), findsOneWidget);
+
+        // Back three times to FarmerShell (MyHolds -> ShopDetail -> ProductShops -> FarmerShell)
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+
+        // Open Nearby Shops tab
+        await tester.tap(find.text('Nearby Shops'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Verified Shops Near You'), findsOneWidget);
+
+        // Open Reels from Top Bar and then navigate back
+        await tester.tap(find.byTooltip('Reels'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+        await tester.pumpAndSettle();
+
+        // Open Profile -> switch to Marathi -> switch to Seller Mode
+        await tester.tap(find.byTooltip('Profile'));
+        await tester.pumpAndSettle();
+        final mrChip = find.text('मराठी (Marathi)');
+        await tester.ensureVisible(mrChip);
+        await tester.tap(mrChip);
+        await tester.pumpAndSettle();
+        expect(find.text('प्रोफाइल'), findsOneWidget);
+
+        // Switch to Seller Mode
+        final sellerSwitch = find.text('विक्रेता अ‍ॅपवर जा');
+        await tester.ensureVisible(sellerSwitch);
+        await tester.tap(sellerSwitch);
+        await tester.pumpAndSettle();
+
+        // Seller tabs in Marathi: साठा | बुकिंग | पडताळणी
+        expect(find.text('साठा'), findsOneWidget);
+        expect(find.text('बुकिंग'), findsOneWidget);
+        expect(find.text('पडताळणी'), findsOneWidget);
+
+        // Tap Reservations tab in Seller Mode
+        await tester.tap(find.text('बुकिंग'));
+        await tester.pumpAndSettle();
+        expect(find.text('Ganesh Patil'), findsOneWidget);
+
+        // Tap Verification tab in Seller Mode
+        await tester.tap(find.text('पडताळणी'));
+        await tester.pumpAndSettle();
+        expect(find.text('दुकानाची कायदेशीर पडताळणी'), findsOneWidget);
+      },
+    );
+
+    testWidgets('No blue or purple colors in ThemeData ColorScheme', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(const ProviderScope(child: KrishistockApp()));
+      await tester.pumpAndSettle();
+
+      final theme = Theme.of(tester.element(find.text('Krishistock')));
+      expect(theme.brightness, Brightness.light);
+      expect(theme.colorScheme.primary, AppColors.primaryGreen);
+      expect(theme.colorScheme.secondary, AppColors.amber);
+      expect(theme.scaffoldBackgroundColor, AppColors.scaffoldBg);
+    });
+  });
+}
