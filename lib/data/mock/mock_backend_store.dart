@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/code_generator.dart';
 import '../../core/utils/distance_utils.dart';
@@ -15,7 +13,7 @@ import 'mock_seed_data.dart';
 /// Reactive, atomic in-memory data store that powers both Farmer and Seller
 /// apps before Firebase is connected. Changes made in Seller mode reflect
 /// immediately in Farmer mode and vice versa.
-class MockBackendStore extends ChangeNotifier implements KrishistockRepository {
+class MockBackendStore extends KrishistockRepository {
   MockBackendStore() {
     final now = DateTime.now();
     for (final s in MockSeedData.buildShops()) {
@@ -60,6 +58,36 @@ class MockBackendStore extends ChangeNotifier implements KrishistockRepository {
     if (changed) {
       notifyListeners();
     }
+  }
+
+  @override
+  Future<OtpDispatchResult> sendPhoneOtp({required String phone}) async {
+    return const OtpDispatchResult(
+      verificationId: 'mock_verification_id',
+      autoVerified: false,
+      autoOtpCode: '482910',
+    );
+  }
+
+  @override
+  Future<AppUser> verifyPhoneOtp({
+    required String phone,
+    required String otpCode,
+    String? verificationId,
+    required UserMode mode,
+    String? name,
+    String? village,
+    double? latitude,
+    double? longitude,
+  }) async {
+    return signInWithPhone(
+      phone: phone,
+      mode: mode,
+      name: name,
+      village: village,
+      latitude: latitude,
+      longitude: longitude,
+    );
   }
 
   @override

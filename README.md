@@ -55,28 +55,33 @@ lib/
 
 ---
 
-## Firebase Setup Steps (Connecting Live Backend)
+## Production Backend & `.env` Setup
 
-The app launches immediately on `MockBackendStore` so every screen and dual-mode interaction works offline without configuration. To connect live Firebase:
+The project includes a complete production Firebase backend alongside the reactive mock store:
 
-1. **Create a Firebase Project** in the [Firebase Console](https://console.firebase.google.com/).
-2. **Enable Services**:
-   - **Authentication**: Enable **Phone** sign-in provider (configure SHA-1 & SHA-256 fingerprints in Project Settings for Android SMS auto-retrieval).
-   - **Cloud Firestore**: Create database in production/test mode with collections:
-     - `users/{userId}`
-     - `shops/{shopId}` (`ownerName`, `licenseNo`, `gstNo`, `verified`, `location` GeoPoint, `timings`)
-     - `products/{productId}` (`category`: `seed` | `fertilizer` | `pesticide` | `herbicide`)
-     - `inventory/{shopId}_{productId}` (`shopId`, `productId`, `stock`, `price`, `updatedAt`)
-     - `reservations/{reservationId}` (`farmerId`, `shopId`, `productId`, `qty`, `code`, `status`, `validTill`)
-     - `posts/{postId}` (reels & feed offers)
-   - **Firebase Storage**: Enable Storage for shop license photos & reel videos.
-   - **Cloud Messaging (FCM)**: Enable FCM for instant reservation notifications to shopkeepers (pair with a Cloud Function triggered on `reservations` creation to push FCM + optional SMS via MSG91/Twilio).
-3. **Add Android Config**:
-   - Register Android package `com.krishistock.krishistock`.
-   - Download `google-services.json` into `android/app/google-services.json`.
-   - Apply `id("com.google.gms.google-services")` in `android/app/build.gradle.kts` and `android/settings.gradle.kts` (or run `flutterfire configure` to generate `lib/firebase_options.dart`).
-4. **Enable Live Initialization**:
-   - Set `FirebaseConfig.enableLiveFirebase = true` in `lib/data/firebase/firebase_config.dart` and wire `FirebaseBackendService` methods into the repository provider.
+- **Environment Config**: [`.env.example`](.env.example) (copy to `.env`, gitignored) + [`EnvConfig`](lib/core/config/env_config.dart).
+- **Flutter Firestore Repository**: [`FirestoreKrishistockRepository`](lib/data/firebase/firestore_krishistock_repository.dart) with live snapshot sync, real Phone OTP auth, Firebase Storage uploads, FCM registration, and atomic `runTransaction` reservations & handovers.
+- **Cloud Functions**: [`functions/index.js`](functions/index.js) (`onReservationCreated` FCM + MSG91/Twilio SMS alert, `onReservationCompleted` farmer pickup notification, and `expireStaleReservations` scheduled every 10 minutes).
+- **Security Rules & Indexes**: [`firestore.rules`](firestore.rules), [`storage.rules`](storage.rules), [`firestore.indexes.json`](firestore.indexes.json), [`firebase.json`](firebase.json).
+
+### Steps to Deploy to Production
+
+1. **Configure `.env` & Firebase Project**:
+   - Create/select your Firebase project, enable **Phone Auth**, **Cloud Firestore**, **Firebase Storage**, and **Cloud Messaging**.
+   - Copy `.firebaserc.example` to `.firebaserc` and put your Firebase project ID.
+   - Copy `.env.example` to `.env` (`USE_LIVE_FIREBASE=true` + your Firebase keys).
+   - Place `google-services.json` into `android/app/google-services.json` (applied automatically by `android/app/build.gradle.kts`).
+2. **Deploy Backend Rules, Indexes & Cloud Functions**:
+   ```bash
+   cp functions/.env.example functions/.env   # Fill MSG91 / Twilio keys if enabling SMS
+   npm install --prefix functions
+   firebase deploy --only firestore:rules,firestore:indexes,storage,functions
+   ```
+3. **Configure Android Release Signing & Build Play Store Bundle**:
+   ```bash
+   cp android/key.properties.example android/key.properties
+   flutter build appbundle --release --dart-define-from-file=.env
+   ```
 
 ---
 

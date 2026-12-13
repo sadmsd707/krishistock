@@ -1,0 +1,5 @@
+# Android Release Keystore Config (copy to android/key.properties - gitignored)
+storePassword=your-store-password
+keyPassword=your-key-password
+keyAlias=krishistock
+storeFile=krishistock-release.jks

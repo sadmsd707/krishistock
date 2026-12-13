@@ -3,12 +3,18 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../data/firebase/firebase_config.dart';
+import '../../data/firebase/firestore_krishistock_repository.dart';
 import '../../data/mock/mock_backend_store.dart';
 import '../../domain/entities/app_user.dart';
+import '../../domain/repositories/krishistock_repository.dart';
 
-final repositoryProvider = ChangeNotifierProvider<MockBackendStore>(
-  (ref) => MockBackendStore(),
-);
+final repositoryProvider = ChangeNotifierProvider<KrishistockRepository>((ref) {
+  if (FirebaseConfig.isFirebaseInitialized) {
+    return FirestoreKrishistockRepository()..startSync();
+  }
+  return MockBackendStore();
+});
 
 /// 1-second ticker for live reservation countdowns and automatic 3-hour expiry.
 final clockTickerProvider = StreamProvider<DateTime>((ref) {
@@ -56,9 +62,9 @@ class SessionState {
 }
 
 class SessionNotifier extends StateNotifier<SessionState> {
-  SessionNotifier(this._store) : super(const SessionState());
+  SessionNotifier(this._repo) : super(const SessionState());
 
-  final MockBackendStore _store;
+  final KrishistockRepository _repo;
 
   void selectMode(UserMode mode) {
     state = state.copyWith(selectedMode: mode);
@@ -82,12 +88,40 @@ class SessionNotifier extends StateNotifier<SessionState> {
     );
   }
 
+  Future<OtpDispatchResult> sendPhoneOtp({required String phone}) {
+    return _repo.sendPhoneOtp(phone: phone);
+  }
+
+  Future<AppUser> verifyPhoneOtp({
+    required String phone,
+    required String otpCode,
+    String? verificationId,
+    required UserMode mode,
+    String? name,
+  }) async {
+    final user = await _repo.verifyPhoneOtp(
+      phone: phone,
+      otpCode: otpCode,
+      verificationId: verificationId,
+      mode: mode,
+      name: name,
+      village: state.locationName,
+      latitude: state.latitude,
+      longitude: state.longitude,
+    );
+    state = state.copyWith(
+      user: user,
+      selectedMode: mode,
+    );
+    return user;
+  }
+
   Future<AppUser> loginWithPhone({
     required String phone,
     required UserMode mode,
     String? name,
   }) async {
-    final user = await _store.signInWithPhone(
+    final user = await _repo.signInWithPhone(
       phone: phone,
       mode: mode,
       name: name,
@@ -103,7 +137,7 @@ class SessionNotifier extends StateNotifier<SessionState> {
   }
 
   Future<AppUser> browseAsGuest() async {
-    final guest = await _store.continueAsGuest(
+    final guest = await _repo.continueAsGuest(
       latitude: state.latitude,
       longitude: state.longitude,
       village: state.locationName,
@@ -122,20 +156,20 @@ class SessionNotifier extends StateNotifier<SessionState> {
       return;
     }
     if (nextMode == UserMode.seller) {
-      final sellerUser = await _store.signInWithPhone(
+      final sellerUser = await _repo.signInWithPhone(
         phone: current.isGuest ? '9822011223' : current.phone,
         mode: UserMode.seller,
-        name: 'Rajesh Raut',
+        name: current.isGuest ? 'Rajesh Raut' : current.name,
         village: state.locationName,
         latitude: state.latitude,
         longitude: state.longitude,
       );
       state = state.copyWith(user: sellerUser, selectedMode: UserMode.seller);
     } else {
-      final farmerUser = await _store.signInWithPhone(
+      final farmerUser = await _repo.signInWithPhone(
         phone: current.phone.isEmpty ? '9876543210' : current.phone,
         mode: UserMode.farmer,
-        name: 'Suresh Deshpande',
+        name: current.isGuest ? 'Suresh Deshpande' : current.name,
         village: state.locationName,
         latitude: state.latitude,
         longitude: state.longitude,
@@ -154,7 +188,7 @@ class SessionNotifier extends StateNotifier<SessionState> {
       name: name.trim(),
       village: village.trim(),
     );
-    await _store.updateUserProfile(updated);
+    await _repo.updateUserProfile(updated);
     state = state.copyWith(
       user: updated,
       locationName: village.trim().isNotEmpty ? village.trim() : state.locationName,
@@ -162,7 +196,7 @@ class SessionNotifier extends StateNotifier<SessionState> {
   }
 
   Future<void> logout() async {
-    await _store.logout();
+    await _repo.logout();
     state = state.copyWith(clearUser: true);
   }
 }

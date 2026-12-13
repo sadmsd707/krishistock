@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isShopOwner(shopId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /shops/{shopId} {
+      // Only verified shops are publicly readable; unverified shops readable by their owner only.
+      allow read: if resource.data.verified == true ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.verified == false;
+
+      // Sellers can update their profile/documents/FCM token, but cannot self-approve `verified`.
+      allow update: if isSignedIn() &&
+        resource.data.ownerUid == request.auth.uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified']);
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update: if isSignedIn();
+    }
+
+    match /inventory/{inventoryId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() &&
+        isShopOwner(request.resource.data.shopId);
+    }
+
+    match /reservations/{reservationId} {
+      allow read: if isSignedIn() && (
+        resource.data.farmerId == request.auth.uid ||
+        isShopOwner(resource.data.shopId)
+      );
+
+      allow create: if isSignedIn() &&
+        request.resource.data.farmerId == request.auth.uid &&
+        request.resource.data.status == 'active' &&
+        request.resource.data.qty > 0;
+
+      // Farmer may cancel own active hold; shop owner may mark active hold completed.
+      allow update: if isSignedIn() && resource.data.status == 'active' && (
+        (resource.data.farmerId == request.auth.uid &&
+          request.resource.data.status == 'cancelled') ||
+        (isShopOwner(resource.data.shopId) &&
+          request.resource.data.status == 'completed')
+      );
+    }
+
+    match /posts/{postId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() &&
+        (isShopOwner(request.resource.data.shopId) ||
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']));
+    }
+  }
+}

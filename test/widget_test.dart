@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:krishistock/app.dart';
+import 'package:krishistock/core/config/env_config.dart';
 import 'package:krishistock/core/constants/app_constants.dart';
+import 'package:krishistock/data/firebase/firebase_config.dart';
 import 'package:krishistock/data/mock/mock_backend_store.dart';
 
 void main() {
@@ -110,6 +112,12 @@ void main() {
         addedQty: 15,
       );
       expect(store.getLiveStock('shop_raut', 'prod_urea'), before + 15);
+    });
+
+    test('EnvConfig and FirebaseConfig safely fall back when placeholders are used', () async {
+      await FirebaseConfig.tryInitialize();
+      expect(EnvConfig.hasValidFirebaseOptions, isFalse);
+      expect(FirebaseConfig.isFirebaseInitialized, isFalse);
     });
   });
 

@@ -8,6 +8,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_provider.dart';
 import '../../core/widgets/krishistock_logo.dart';
+import '../../data/firebase/firebase_config.dart';
 import '../farmer/farmer_shell.dart';
 import '../farmer/widgets/location_picker_sheet.dart';
 import '../providers/app_providers.dart';
@@ -29,6 +30,7 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
   bool _otpSent = false;
   bool _autoVerifying = false;
   bool _submitting = false;
+  String? _verificationId;
   String? _errorText;
   Timer? _autoVerifyTimer;
 
@@ -74,7 +76,7 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
     }
   }
 
-  void _sendOtp() {
+  Future<void> _sendOtp() async {
     final l10n = AppLocalizations.of(context);
     final digits = _phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.length != 10) {
@@ -84,17 +86,41 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
 
     setState(() {
       _errorText = null;
-      _otpSent = true;
-      _autoVerifying = true;
+      _submitting = true;
     });
 
-    // Simulate SMS Retriever / Firebase PhoneAuth auto-verification after 2s
-    _autoVerifyTimer?.cancel();
-    _autoVerifyTimer = Timer(const Duration(seconds: 2), () {
-      if (!mounted || !_otpSent) return;
-      _otpCtrl.text = '482910';
-      _completeLogin();
-    });
+    try {
+      final result =
+          await ref.read(sessionProvider.notifier).sendPhoneOtp(phone: digits);
+      if (!mounted) return;
+
+      if (result.autoVerified) {
+        await _completeLogin();
+        return;
+      }
+
+      setState(() {
+        _submitting = false;
+        _verificationId = result.verificationId;
+        _otpSent = true;
+        _autoVerifying = !FirebaseConfig.isFirebaseInitialized;
+      });
+
+      if (!FirebaseConfig.isFirebaseInitialized && result.autoOtpCode != null) {
+        _autoVerifyTimer?.cancel();
+        _autoVerifyTimer = Timer(const Duration(seconds: 2), () {
+          if (!mounted || !_otpSent) return;
+          _otpCtrl.text = result.autoOtpCode!;
+          _completeLogin();
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errorText = e.toString();
+      });
+    }
   }
 
   Future<void> _completeLogin() async {
@@ -105,18 +131,29 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
     setState(() {
       _submitting = true;
       _autoVerifying = false;
+      _errorText = null;
     });
 
-    final mode = ref.read(sessionProvider).selectedMode;
-    await ref.read(sessionProvider.notifier).loginWithPhone(
-          phone: digits,
-          mode: mode,
-          name: _nameCtrl.text,
-        );
+    try {
+      final mode = ref.read(sessionProvider).selectedMode;
+      await ref.read(sessionProvider.notifier).verifyPhoneOtp(
+            phone: digits,
+            otpCode: _otpCtrl.text,
+            verificationId: _verificationId,
+            mode: mode,
+            name: _nameCtrl.text,
+          );
 
-    if (!mounted) return;
-    setState(() => _submitting = false);
-    _navigateToHome(mode);
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      _navigateToHome(mode);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errorText = e.toString();
+      });
+    }
   }
 
   Future<void> _browseWithoutLogin() async {
@@ -327,16 +364,18 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
                             Icons.phone_android_rounded,
                             color: AppColors.primaryGreen,
                           ),
-                          suffixIcon: TextButton(
-                            onPressed: () {
-                              _phoneCtrl.text =
-                                  session.selectedMode == UserMode.seller
-                                  ? '9822011223'
-                                  : '9876543210';
-                              setState(() => _errorText = null);
-                            },
-                            child: const Text('Demo'),
-                          ),
+                          suffixIcon: FirebaseConfig.isFirebaseInitialized
+                              ? null
+                              : TextButton(
+                                  onPressed: () {
+                                    _phoneCtrl.text =
+                                        session.selectedMode == UserMode.seller
+                                        ? '9822011223'
+                                        : '9876543210';
+                                    setState(() => _errorText = null);
+                                  },
+                                  child: const Text('Demo'),
+                                ),
                         ),
                       ),
                       const SizedBox(height: 14),

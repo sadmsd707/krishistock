@@ -26,8 +26,9 @@ dependencies:
   firebase_core: ^3.12.1
   firebase_auth: ^5.5.1
   cloud_firestore: ^5.6.5
-  firebase_storage: ^12.4.4
-  firebase_messaging: ^15.2.4
+  firebase_storage: ^12.4.10
+  firebase_messaging: ^15.2.10
+  flutter_dotenv: ^5.2.1
 
 dev_dependencies:
   flutter_test:
@@ -50,6 +51,8 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - .env.example
 
   # To add assets to your application, add an assets section, like this:
   # assets:

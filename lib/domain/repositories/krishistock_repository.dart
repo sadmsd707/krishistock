@@ -1,10 +1,14 @@
+// Copyright (c) 2026 Shivshambhu Enterprises. All Rights Reserved.
+
+import 'package:flutter/foundation.dart';
+
+import '../../core/constants/app_constants.dart';
 import '../entities/app_user.dart';
 import '../entities/inventory_item.dart';
 import '../entities/product.dart';
 import '../entities/reel_post.dart';
 import '../entities/reservation.dart';
 import '../entities/shop.dart';
-import '../../core/constants/app_constants.dart';
 
 class ProductShopOffer {
   const ProductShopOffer({
@@ -50,7 +54,32 @@ class ReservationResult {
   final String notificationMessage;
 }
 
-abstract class KrishistockRepository {
+class OtpDispatchResult {
+  const OtpDispatchResult({
+    this.verificationId,
+    this.autoVerified = false,
+    this.autoOtpCode,
+  });
+
+  final String? verificationId;
+  final bool autoVerified;
+  final String? autoOtpCode;
+}
+
+abstract class KrishistockRepository extends ChangeNotifier {
+  Future<OtpDispatchResult> sendPhoneOtp({required String phone});
+
+  Future<AppUser> verifyPhoneOtp({
+    required String phone,
+    required String otpCode,
+    String? verificationId,
+    required UserMode mode,
+    String? name,
+    String? village,
+    double? latitude,
+    double? longitude,
+  });
+
   Future<AppUser> signInWithPhone({
     required String phone,
     required UserMode mode,

@@ -1,0 +1,1020 @@
+// Copyright (c) 2026 Shivshambhu Enterprises. All Rights Reserved.
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../core/constants/app_constants.dart';
+import '../../core/utils/code_generator.dart';
+import '../../core/utils/distance_utils.dart';
+import '../../domain/entities/app_user.dart';
+import '../../domain/entities/inventory_item.dart';
+import '../../domain/entities/product.dart';
+import '../../domain/entities/reel_post.dart';
+import '../../domain/entities/reservation.dart';
+import '../../domain/entities/shop.dart';
+import '../../domain/repositories/krishistock_repository.dart';
+import 'firebase_repositories.dart';
+
+/// Production Firestore + FirebaseAuth + Storage + FCM implementation of
+/// [KrishistockRepository]. Maintains live snapshot caches so all Farmer &
+/// Seller UI screens react instantaneously to Firestore updates.
+class FirestoreKrishistockRepository extends KrishistockRepository {
+  FirestoreKrishistockRepository({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+    FirebaseStorage? storage,
+    FirebaseMessaging? messaging,
+  }) : _auth = auth ?? FirebaseAuth.instance,
+       _db = firestore ?? FirebaseFirestore.instance,
+       _storage = storage ?? FirebaseStorage.instance,
+       _messaging = messaging ?? FirebaseMessaging.instance;
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _db;
+  final FirebaseStorage _storage;
+  final FirebaseMessaging _messaging;
+
+  final Map<String, Shop> _shops = {};
+  final Map<String, Product> _products = {};
+  final Map<String, InventoryItem> _inventory = {};
+  final Map<String, Reservation> _reservations = {};
+  final List<ReelPost> _posts = [];
+  final Set<String> _likedPostIds = {};
+
+  final List<StreamSubscription<dynamic>> _subs = [];
+  bool _syncStarted = false;
+
+  void startSync() {
+    if (_syncStarted) return;
+    _syncStarted = true;
+
+    _subs.add(
+      _db.collection(FirestoreSchema.shops).snapshots().listen((snap) {
+        _shops.clear();
+        for (final doc in snap.docs) {
+          _shops[doc.id] = _shopFromDoc(doc);
+        }
+        notifyListeners();
+      }),
+    );
+
+    _subs.add(
+      _db.collection(FirestoreSchema.products).snapshots().listen((snap) {
+        _products.clear();
+        for (final doc in snap.docs) {
+          _products[doc.id] = _productFromDoc(doc);
+        }
+        notifyListeners();
+      }),
+    );
+
+    _subs.add(
+      _db.collection(FirestoreSchema.inventory).snapshots().listen((snap) {
+        _inventory.clear();
+        for (final doc in snap.docs) {
+          _inventory[doc.id] = _inventoryFromDoc(doc);
+        }
+        notifyListeners();
+      }),
+    );
+
+    _subs.add(
+      _db.collection(FirestoreSchema.reservations).snapshots().listen((snap) {
+        _reservations.clear();
+        for (final doc in snap.docs) {
+          _reservations[doc.id] = _reservationFromDoc(doc);
+        }
+        notifyListeners();
+      }),
+    );
+
+    _subs.add(
+      _db
+          .collection(FirestoreSchema.posts)
+          .orderBy('createdAt', descending: true)
+          .snapshots()
+          .listen((snap) {
+            _posts
+              ..clear()
+              ..addAll(snap.docs.map(_postFromDoc));
+            notifyListeners();
+          }),
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  Future<OtpDispatchResult> sendPhoneOtp({required String phone}) async {
+    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final completer = Completer<OtpDispatchResult>();
+
+    await _auth.verifyPhoneNumber(
+      phoneNumber: '+91$cleanPhone',
+      timeout: const Duration(seconds: 60),
+      verificationCompleted: (credential) async {
+        await _auth.signInWithCredential(credential);
+        if (!completer.isCompleted) {
+          completer.complete(const OtpDispatchResult(autoVerified: true));
+        }
+      },
+      verificationFailed: (err) {
+        if (!completer.isCompleted) {
+          completer.completeError(
+            StateError(err.message ?? 'Phone verification failed.'),
+          );
+        }
+      },
+      codeSent: (verificationId, _) {
+        if (!completer.isCompleted) {
+          completer.complete(
+            OtpDispatchResult(verificationId: verificationId),
+          );
+        }
+      },
+      codeAutoRetrievalTimeout: (verificationId) {
+        if (!completer.isCompleted) {
+          completer.complete(
+            OtpDispatchResult(verificationId: verificationId),
+          );
+        }
+      },
+    );
+
+    return completer.future;
+  }
+
+  @override
+  Future<AppUser> verifyPhoneOtp({
+    required String phone,
+    required String otpCode,
+    String? verificationId,
+    required UserMode mode,
+    String? name,
+    String? village,
+    double? latitude,
+    double? longitude,
+  }) async {
+    if (_auth.currentUser == null &&
+        verificationId != null &&
+        verificationId.isNotEmpty) {
+      final credential = PhoneAuthProvider.credential(
+        verificationId: verificationId,
+        smsCode: otpCode.trim(),
+      );
+      await _auth.signInWithCredential(credential);
+    }
+
+    return signInWithPhone(
+      phone: phone,
+      mode: mode,
+      name: name,
+      village: village,
+      latitude: latitude,
+      longitude: longitude,
+    );
+  }
+
+  @override
+  Future<AppUser> signInWithPhone({
+    required String phone,
+    required UserMode mode,
+    String? name,
+    String? village,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final uid = _auth.currentUser?.uid ?? 'user_$cleanPhone';
+    final defaultLoc = AppConstants.presetLocations.first;
+    final lat = latitude ?? defaultLoc.latitude;
+    final lng = longitude ?? defaultLoc.longitude;
+    final locName = village ?? defaultLoc.name;
+
+    String? ownedShopId;
+    if (mode == UserMode.seller) {
+      final existingShop = await _db
+          .collection(FirestoreSchema.shops)
+          .where('ownerUid', isEqualTo: uid)
+          .limit(1)
+          .get();
+
+      if (existingShop.docs.isNotEmpty) {
+        ownedShopId = existingShop.docs.first.id;
+      } else {
+        final newShopRef = _db.collection(FirestoreSchema.shops).doc('shop_$uid');
+        ownedShopId = newShopRef.id;
+        await newShopRef.set({
+          'ownerUid': uid,
+          'name': name?.trim().isNotEmpty == true
+              ? '${name!.trim()} Agro Agency'
+              : 'My Agro Kendra',
+          'ownerName': name?.trim().isNotEmpty == true
+              ? name!.trim()
+              : 'Shop Owner',
+          'phone': cleanPhone,
+          'address': locName,
+          'village': locName,
+          'licenseNo': '',
+          'gstNo': '',
+          'verified': false,
+          'location': GeoPoint(lat, lng),
+          'openHour': 8,
+          'closeHour': 20,
+          'timings': '08:00 AM - 08:00 PM',
+          'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+    }
+
+    final displayName = (name != null && name.trim().isNotEmpty)
+        ? name.trim()
+        : (mode == UserMode.seller ? 'Shopkeeper' : 'Farmer');
+
+    String? fcmToken;
+    try {
+      await _messaging.requestPermission(alert: true, badge: true, sound: true);
+      fcmToken = await _messaging.getToken();
+    } catch (_) {}
+
+    await _db.collection(FirestoreSchema.users).doc(uid).set({
+      'name': displayName,
+      'phone': cleanPhone,
+      'village': locName,
+      'mode': mode.name,
+      'location': GeoPoint(lat, lng),
+      if (ownedShopId != null) 'ownedShopId': ownedShopId,
+      if (fcmToken != null) 'fcmToken': fcmToken,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    if (ownedShopId != null && fcmToken != null) {
+      await _db.collection(FirestoreSchema.shops).doc(ownedShopId).set({
+        'fcmToken': fcmToken,
+      }, SetOptions(merge: true));
+    }
+
+    return AppUser(
+      id: uid,
+      name: displayName,
+      phone: cleanPhone,
+      village: locName,
+      latitude: lat,
+      longitude: lng,
+      mode: mode,
+      isGuest: false,
+      ownedShopId: ownedShopId,
+    );
+  }
+
+  @override
+  Future<AppUser> continueAsGuest({
+    required double latitude,
+    required double longitude,
+    required String village,
+  }) async {
+    return AppUser(
+      id: 'guest_farmer',
+      name: 'Guest Farmer',
+      phone: '',
+      village: village,
+      latitude: latitude,
+      longitude: longitude,
+      mode: UserMode.farmer,
+      isGuest: true,
+    );
+  }
+
+  @override
+  Future<void> updateUserProfile(AppUser user) async {
+    if (user.isGuest) return;
+    await _db.collection(FirestoreSchema.users).doc(user.id).set({
+      'name': user.name,
+      'village': user.village,
+      'location': GeoPoint(user.latitude, user.longitude),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  @override
+  Future<void> logout() async {
+    await _auth.signOut();
+  }
+
+  @override
+  List<Shop> getVerifiedShops() {
+    return _shops.values.where((s) => s.verified).toList(growable: false);
+  }
+
+  @override
+  Shop? getShopById(String shopId) => _shops[shopId];
+
+  @override
+  List<Product> getAllProducts() => _products.values.toList(growable: false);
+
+  @override
+  Product? getProductById(String productId) => _products[productId];
+
+  @override
+  Product? findProductByBarcode(String barcode) {
+    final trimmed = barcode.trim();
+    return _products.values.where((p) => p.barcode == trimmed).firstOrNull;
+  }
+
+  int _activeHeldQty(String shopId, String productId) {
+    final now = DateTime.now();
+    var held = 0;
+    for (final res in _reservations.values) {
+      if (res.shopId == shopId &&
+          res.productId == productId &&
+          res.effectiveStatus(now) == ReservationStatus.active) {
+        held += res.qty;
+      }
+    }
+    return held;
+  }
+
+  InventoryItem? _findInventory(String shopId, String productId) {
+    return _inventory['${shopId}_$productId'] ??
+        _inventory.values
+            .where((i) => i.shopId == shopId && i.productId == productId)
+            .firstOrNull;
+  }
+
+  @override
+  int getLiveStock(String shopId, String productId) {
+    final inv = _findInventory(shopId, productId);
+    if (inv == null) return 0;
+    return (inv.totalStock - _activeHeldQty(shopId, productId)).clamp(
+      0,
+      999999,
+    );
+  }
+
+  @override
+  List<ProductShopOffer> getOffersForProduct({
+    required String productId,
+    required double farmerLat,
+    required double farmerLng,
+  }) {
+    final product = _products[productId];
+    if (product == null) return const [];
+    final offers = <ProductShopOffer>[];
+
+    for (final inv in _inventory.values) {
+      if (inv.productId != productId) continue;
+      final shop = _shops[inv.shopId];
+      if (shop == null || !shop.verified) continue;
+      offers.add(
+        ProductShopOffer(
+          shop: shop,
+          product: product,
+          inventory: inv,
+          liveStock: getLiveStock(shop.id, productId),
+          distanceKm: DistanceUtils.calculateKm(
+            fromLat: farmerLat,
+            fromLng: farmerLng,
+            toLat: shop.latitude,
+            toLng: shop.longitude,
+          ),
+        ),
+      );
+    }
+    offers.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+    return offers;
+  }
+
+  @override
+  List<ProductShopOffer> getInventoryForShop({
+    required String shopId,
+    required double farmerLat,
+    required double farmerLng,
+  }) {
+    final shop = _shops[shopId];
+    if (shop == null) return const [];
+    final distKm = DistanceUtils.calculateKm(
+      fromLat: farmerLat,
+      fromLng: farmerLng,
+      toLat: shop.latitude,
+      toLng: shop.longitude,
+    );
+    final list = <ProductShopOffer>[];
+    for (final inv in _inventory.values) {
+      if (inv.shopId != shopId) continue;
+      final product = _products[inv.productId];
+      if (product == null) continue;
+      list.add(
+        ProductShopOffer(
+          shop: shop,
+          product: product,
+          inventory: inv,
+          liveStock: getLiveStock(shopId, product.id),
+          distanceKm: distKm,
+        ),
+      );
+    }
+    list.sort((a, b) => a.product.name.compareTo(b.product.name));
+    return list;
+  }
+
+  @override
+  List<FeedEntry> getFeedForCategory({
+    required ProductCategory category,
+    required String subCategory,
+    required double farmerLat,
+    required double farmerLng,
+  }) {
+    final entries = <FeedEntry>[];
+    for (final post in _posts) {
+      if (post.category != category) continue;
+      if (subCategory != 'all' &&
+          post.subCategory.toLowerCase() != subCategory.toLowerCase()) {
+        continue;
+      }
+      final shop = _shops[post.shopId];
+      if (shop == null || !shop.verified) continue;
+      final product = _products[post.productId];
+      if (product == null) continue;
+      final inv = _findInventory(shop.id, product.id);
+      entries.add(
+        FeedEntry(
+          post: post,
+          shop: shop,
+          product: product,
+          inventory: inv,
+          liveStock: inv == null ? 0 : getLiveStock(shop.id, product.id),
+          distanceKm: DistanceUtils.calculateKm(
+            fromLat: farmerLat,
+            fromLng: farmerLng,
+            toLat: shop.latitude,
+            toLng: shop.longitude,
+          ),
+        ),
+      );
+    }
+    return entries;
+  }
+
+  @override
+  List<FeedEntry> getAllReels({
+    required double farmerLat,
+    required double farmerLng,
+  }) {
+    final entries = <FeedEntry>[];
+    for (final post in _posts) {
+      final shop = _shops[post.shopId];
+      if (shop == null || !shop.verified) continue;
+      final product = _products[post.productId];
+      if (product == null) continue;
+      final inv = _findInventory(shop.id, product.id);
+      entries.add(
+        FeedEntry(
+          post: post,
+          shop: shop,
+          product: product,
+          inventory: inv,
+          liveStock: inv == null ? 0 : getLiveStock(shop.id, product.id),
+          distanceKm: DistanceUtils.calculateKm(
+            fromLat: farmerLat,
+            fromLng: farmerLng,
+            toLat: shop.latitude,
+            toLng: shop.longitude,
+          ),
+        ),
+      );
+    }
+    return entries;
+  }
+
+  @override
+  List<Product> searchProducts(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return getAllProducts();
+    return _products.values.where((p) {
+      return p.name.toLowerCase().contains(q) ||
+          p.brand.toLowerCase().contains(q) ||
+          p.subCategory.toLowerCase().contains(q) ||
+          p.description.toLowerCase().contains(q) ||
+          p.category.name.toLowerCase().contains(q);
+    }).toList(growable: false);
+  }
+
+  @override
+  Future<ReservationResult> createReservation({
+    required AppUser farmer,
+    required String shopId,
+    required String productId,
+    required int qty,
+  }) async {
+    final invDocId = '${shopId}_$productId';
+    final invRef = _db.collection(FirestoreSchema.inventory).doc(invDocId);
+    final shopRef = _db.collection(FirestoreSchema.shops).doc(shopId);
+    final resRef = _db.collection(FirestoreSchema.reservations).doc();
+
+    final activeSnap = await _db
+        .collection(FirestoreSchema.reservations)
+        .where('shopId', isEqualTo: shopId)
+        .where('productId', isEqualTo: productId)
+        .where('status', isEqualTo: ReservationStatus.active.firestoreValue)
+        .get();
+
+    final reservation = await _db.runTransaction<Reservation>((tx) async {
+      final shopSnap = await tx.get(shopRef);
+      if (!shopSnap.exists || shopSnap.data()?['verified'] != true) {
+        throw StateError('Only verified shops accept reservations.');
+      }
+
+      final invSnap = await tx.get(invRef);
+      if (!invSnap.exists) {
+        throw StateError('Product is not stocked at this shop.');
+      }
+
+      final invData = invSnap.data()!;
+      final totalStock = (invData['stock'] as num?)?.toInt() ?? 0;
+      final unitPrice = (invData['price'] as num?)?.toDouble() ?? 0.0;
+      final now = DateTime.now();
+
+      var activeHeld = 0;
+      for (final doc in activeSnap.docs) {
+        final fresh = await tx.get(doc.reference);
+        final data = fresh.data();
+        if (data == null) continue;
+        final st = data['status'] as String?;
+        final validTill = (data['validTill'] as Timestamp?)?.toDate();
+        if (st == ReservationStatus.active.firestoreValue &&
+            validTill != null &&
+            validTill.isAfter(now)) {
+          activeHeld += (data['qty'] as num?)?.toInt() ?? 0;
+        }
+      }
+
+      final liveStock = totalStock - activeHeld;
+      if (qty <= 0 || qty > liveStock) {
+        throw StateError('Only $liveStock available in live stock.');
+      }
+
+      final code = CodeGenerator.generate4DigitCode();
+      final validTill = now.add(AppConstants.holdDuration);
+
+      tx.set(resRef, {
+        'farmerId': farmer.id,
+        'farmerName': farmer.name,
+        'farmerPhone': farmer.phone,
+        'shopId': shopId,
+        'productId': productId,
+        'qty': qty,
+        'unitPrice': unitPrice,
+        'code': code,
+        'status': ReservationStatus.active.firestoreValue,
+        'createdAt': Timestamp.fromDate(now),
+        'validTill': Timestamp.fromDate(validTill),
+      });
+
+      return Reservation(
+        id: resRef.id,
+        farmerId: farmer.id,
+        farmerName: farmer.name,
+        farmerPhone: farmer.phone,
+        shopId: shopId,
+        productId: productId,
+        qty: qty,
+        unitPrice: unitPrice,
+        code: code,
+        status: ReservationStatus.active,
+        createdAt: now,
+        validTill: validTill,
+      );
+    });
+
+    return ReservationResult(
+      reservation: reservation,
+      notificationMessage:
+          'Reservation placed! Cloud Function is notifying shopkeeper (Code: ${reservation.code}).',
+    );
+  }
+
+  @override
+  Future<void> cancelReservation(String reservationId) async {
+    await _db.collection(FirestoreSchema.reservations).doc(reservationId).update({
+      'status': ReservationStatus.cancelled.firestoreValue,
+      'cancelledAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  @override
+  Future<void> handoverReservation({
+    required String reservationId,
+    required String enteredCode,
+  }) async {
+    final resRef = _db
+        .collection(FirestoreSchema.reservations)
+        .doc(reservationId);
+    await _db.runTransaction<void>((tx) async {
+      final resSnap = await tx.get(resRef);
+      if (!resSnap.exists) throw StateError('Reservation not found.');
+      final data = resSnap.data()!;
+      if (data['status'] != ReservationStatus.active.firestoreValue) {
+        throw StateError('Reservation is no longer active.');
+      }
+      if (data['code'] != enteredCode.trim()) {
+        throw ArgumentError('Invalid booking code');
+      }
+
+      final shopId = data['shopId'] as String;
+      final productId = data['productId'] as String;
+      final qty = (data['qty'] as num).toInt();
+
+      final invRef = _db
+          .collection(FirestoreSchema.inventory)
+          .doc('${shopId}_$productId');
+      final invSnap = await tx.get(invRef);
+      if (invSnap.exists) {
+        final currentStock = (invSnap.data()?['stock'] as num?)?.toInt() ?? 0;
+        tx.update(invRef, {
+          'stock': (currentStock - qty).clamp(0, 999999),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      tx.update(resRef, {
+        'status': ReservationStatus.completed.firestoreValue,
+        'completedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  @override
+  List<Reservation> getReservationsForFarmer(String farmerId) {
+    final now = DateTime.now();
+    final list = _reservations.values
+        .where((r) => r.farmerId == farmerId)
+        .map((r) => r.copyWith(status: r.effectiveStatus(now)))
+        .toList();
+    list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list;
+  }
+
+  @override
+  List<Reservation> getReservationsForShop(String shopId) {
+    final now = DateTime.now();
+    final list = _reservations.values
+        .where((r) => r.shopId == shopId)
+        .map((r) => r.copyWith(status: r.effectiveStatus(now)))
+        .toList();
+    list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list;
+  }
+
+  @override
+  void toggleLikePost(String postId) {
+    final alreadyLiked = _likedPostIds.contains(postId);
+    if (alreadyLiked) {
+      _likedPostIds.remove(postId);
+    } else {
+      _likedPostIds.add(postId);
+    }
+    _db.collection(FirestoreSchema.posts).doc(postId).update({
+      'likes': FieldValue.increment(alreadyLiked ? -1 : 1),
+    });
+  }
+
+  @override
+  Future<void> updateStockDelta({
+    required String shopId,
+    required String productId,
+    required int delta,
+  }) async {
+    final inv = _findInventory(shopId, productId);
+    if (inv == null) return;
+    final held = _activeHeldQty(shopId, productId);
+    final nextTotal = (inv.totalStock + delta).clamp(held, 999999);
+    await _db.collection(FirestoreSchema.inventory).doc(inv.id).update({
+      'stock': nextTotal,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  @override
+  Future<void> updatePrice({
+    required String shopId,
+    required String productId,
+    required double newPrice,
+  }) async {
+    final inv = _findInventory(shopId, productId);
+    if (inv == null || newPrice <= 0) return;
+    await _db.collection(FirestoreSchema.inventory).doc(inv.id).update({
+      'price': newPrice,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  @override
+  Future<Product> addProductToShop({
+    required String shopId,
+    required String name,
+    required String brand,
+    required ProductCategory category,
+    required String subCategory,
+    required String packSize,
+    required String unit,
+    required String barcode,
+    required int initialStock,
+    required double price,
+    required String description,
+  }) async {
+    final existing = barcode.trim().isNotEmpty
+        ? findProductByBarcode(barcode.trim())
+        : null;
+
+    final productRef = existing != null
+        ? _db.collection(FirestoreSchema.products).doc(existing.id)
+        : _db.collection(FirestoreSchema.products).doc();
+
+    final product =
+        existing ??
+        Product(
+          id: productRef.id,
+          name: name.trim(),
+          brand: brand.trim().isEmpty ? 'KrishiBrand' : brand.trim(),
+          category: category,
+          subCategory: subCategory,
+          packSize: packSize.trim().isEmpty ? '1 unit' : packSize.trim(),
+          unit: unit.trim().isEmpty ? 'bag' : unit.trim(),
+          barcode: barcode.trim(),
+          description: description.trim(),
+          usageTip: 'Follow label dosage and crop advisor recommendations.',
+        );
+
+    if (existing == null) {
+      await productRef.set({
+        'name': product.name,
+        'brand': product.brand,
+        'category': product.category.firestoreValue,
+        'subCategory': product.subCategory,
+        'packSize': product.packSize,
+        'unit': product.unit,
+        'barcode': product.barcode,
+        'description': product.description,
+        'usageTip': product.usageTip,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    final invId = '${shopId}_${product.id}';
+    await _db.collection(FirestoreSchema.inventory).doc(invId).set({
+      'shopId': shopId,
+      'productId': product.id,
+      'stock': initialStock,
+      'price': price,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    return product;
+  }
+
+  @override
+  Future<void> addStockByBarcode({
+    required String shopId,
+    required String barcode,
+    required int addedQty,
+  }) async {
+    final product = findProductByBarcode(barcode);
+    if (product == null) {
+      throw StateError('No catalog product matched barcode $barcode');
+    }
+    final invId = '${shopId}_${product.id}';
+    final invRef = _db.collection(FirestoreSchema.inventory).doc(invId);
+    final snap = await invRef.get();
+    if (snap.exists) {
+      await invRef.update({
+        'stock': FieldValue.increment(addedQty),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      await invRef.set({
+        'shopId': shopId,
+        'productId': product.id,
+        'stock': addedQty,
+        'price': 350.0,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  Future<String?> _uploadLocalFileIfExists(
+    String? path,
+    String storagePath,
+  ) async {
+    if (path == null || path.isEmpty || kIsWeb) return path;
+    final file = File(path);
+    if (!await file.exists()) return path;
+    final ref = _storage.ref(storagePath);
+    await ref.putFile(file);
+    return ref.getDownloadURL();
+  }
+
+  @override
+  Future<ReelPost> createShopPost({
+    required String shopId,
+    required String productId,
+    required FeedPostType type,
+    required String title,
+    required String caption,
+    required String offerBadge,
+    String? localMediaPath,
+  }) async {
+    final product = _products[productId];
+    if (product == null) throw StateError('Selected product not found.');
+
+    final postRef = _db.collection(FirestoreSchema.posts).doc();
+    final mediaUrl = await _uploadLocalFileIfExists(
+      localMediaPath,
+      'posts/$shopId/${postRef.id}',
+    );
+    final now = DateTime.now();
+
+    await postRef.set({
+      'shopId': shopId,
+      'productId': productId,
+      'category': product.category.firestoreValue,
+      'subCategory': product.subCategory,
+      'type': type.firestoreValue,
+      'title': title.trim(),
+      'caption': caption.trim(),
+      'offerBadge': offerBadge.trim(),
+      'cropTag': product.subCategory,
+      'likes': 0,
+      'mediaUrl': mediaUrl,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    return ReelPost(
+      id: postRef.id,
+      shopId: shopId,
+      productId: productId,
+      category: product.category,
+      subCategory: product.subCategory,
+      type: type,
+      title: title.trim(),
+      caption: caption.trim(),
+      offerBadge: offerBadge.trim(),
+      cropTag: product.subCategory,
+      createdAt: now,
+      likes: 0,
+      localMediaPath: mediaUrl,
+    );
+  }
+
+  @override
+  Future<void> submitSellerVerification({
+    required String shopId,
+    required String shopName,
+    required String ownerName,
+    required String village,
+    required String timingsLabel,
+    required String licenseNo,
+    required String gstNo,
+    String? licenseDocPath,
+    String? gstDocPath,
+  }) async {
+    final licenseUrl = await _uploadLocalFileIfExists(
+      licenseDocPath,
+      'verification/$shopId/license.jpg',
+    );
+    final gstUrl = await _uploadLocalFileIfExists(
+      gstDocPath,
+      'verification/$shopId/gst.jpg',
+    );
+
+    await _db.collection(FirestoreSchema.shops).doc(shopId).set({
+      'name': shopName.trim(),
+      'ownerName': ownerName.trim(),
+      'village': village.trim(),
+      'timings': timingsLabel.trim(),
+      'licenseNo': licenseNo.trim(),
+      'gstNo': gstNo.trim(),
+      if (licenseUrl != null) 'licenseDocPath': licenseUrl,
+      if (gstUrl != null) 'gstDocPath': gstUrl,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  @override
+  Future<void> setShopVerifiedFlag({
+    required String shopId,
+    required bool verified,
+  }) async {
+    await _db.collection(FirestoreSchema.shops).doc(shopId).set({
+      'verified': verified,
+    }, SetOptions(merge: true));
+  }
+
+  @override
+  void expireStaleReservations() {
+    // Scheduled Cloud Function handles server-side expiration in production.
+  }
+
+  Shop _shopFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? const {};
+    final geo = d['location'] as GeoPoint? ?? const GeoPoint(19.8633, 73.9977);
+    return Shop(
+      id: doc.id,
+      name: (d['name'] as String?) ?? 'Agro Shop',
+      ownerName: (d['ownerName'] as String?) ?? '',
+      phone: (d['phone'] as String?) ?? '',
+      address: (d['address'] as String?) ?? (d['village'] as String? ?? ''),
+      village: (d['village'] as String?) ?? '',
+      licenseNo: (d['licenseNo'] as String?) ?? '',
+      gstNo: (d['gstNo'] as String?) ?? '',
+      verified: (d['verified'] as bool?) ?? false,
+      latitude: geo.latitude,
+      longitude: geo.longitude,
+      openHour: (d['openHour'] as num?)?.toInt() ?? 8,
+      closeHour: (d['closeHour'] as num?)?.toInt() ?? 20,
+      timingsLabel: (d['timings'] as String?) ?? '08:00 AM - 08:00 PM',
+      licenseDocPath: d['licenseDocPath'] as String?,
+      gstDocPath: d['gstDocPath'] as String?,
+      fcmToken: d['fcmToken'] as String?,
+    );
+  }
+
+  Product _productFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? const {};
+    return Product(
+      id: doc.id,
+      name: (d['name'] as String?) ?? '',
+      brand: (d['brand'] as String?) ?? '',
+      category: ProductCategory.fromString((d['category'] as String?) ?? ''),
+      subCategory: (d['subCategory'] as String?) ?? '',
+      packSize: (d['packSize'] as String?) ?? '',
+      unit: (d['unit'] as String?) ?? 'bag',
+      barcode: (d['barcode'] as String?) ?? '',
+      description: (d['description'] as String?) ?? '',
+      usageTip: (d['usageTip'] as String?) ?? '',
+    );
+  }
+
+  InventoryItem _inventoryFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? const {};
+    return InventoryItem(
+      id: doc.id,
+      shopId: (d['shopId'] as String?) ?? '',
+      productId: (d['productId'] as String?) ?? '',
+      totalStock: (d['stock'] as num?)?.toInt() ?? 0,
+      price: (d['price'] as num?)?.toDouble() ?? 0,
+      updatedAt: (d['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+    );
+  }
+
+  Reservation _reservationFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? const {};
+    final now = DateTime.now();
+    return Reservation(
+      id: doc.id,
+      farmerId: (d['farmerId'] as String?) ?? '',
+      farmerName: (d['farmerName'] as String?) ?? '',
+      farmerPhone: (d['farmerPhone'] as String?) ?? '',
+      shopId: (d['shopId'] as String?) ?? '',
+      productId: (d['productId'] as String?) ?? '',
+      qty: (d['qty'] as num?)?.toInt() ?? 1,
+      unitPrice: (d['unitPrice'] as num?)?.toDouble() ?? 0,
+      code: (d['code'] as String?) ?? '0000',
+      status: ReservationStatus.fromString((d['status'] as String?) ?? 'active'),
+      createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? now,
+      validTill:
+          (d['validTill'] as Timestamp?)?.toDate() ??
+          now.add(AppConstants.holdDuration),
+    );
+  }
+
+  ReelPost _postFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? const {};
+    return ReelPost(
+      id: doc.id,
+      shopId: (d['shopId'] as String?) ?? '',
+      productId: (d['productId'] as String?) ?? '',
+      category: ProductCategory.fromString((d['category'] as String?) ?? ''),
+      subCategory: (d['subCategory'] as String?) ?? '',
+      type: FeedPostType.fromString((d['type'] as String?) ?? 'offer'),
+      title: (d['title'] as String?) ?? '',
+      caption: (d['caption'] as String?) ?? '',
+      offerBadge: (d['offerBadge'] as String?) ?? '',
+      cropTag: (d['cropTag'] as String?) ?? '',
+      createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      likes: (d['likes'] as num?)?.toInt() ?? 0,
+      isLiked: _likedPostIds.contains(doc.id),
+      localMediaPath: d['mediaUrl'] as String?,
+    );
+  }
+}

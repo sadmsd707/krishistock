@@ -1,0 +1,17 @@
+{
+  "name": "krishistock-functions",
+  "description": "Firebase Cloud Functions for Krishistock (Copyright Shivshambhu Enterprises)",
+  "version": "1.0.0",
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "lint": "node --check index.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.2.0"
+  },
+  "private": true
+}
