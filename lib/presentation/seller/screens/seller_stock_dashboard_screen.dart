@@ -78,6 +78,44 @@ class SellerStockDashboardScreen extends ConsumerWidget {
           icon: const Icon(Icons.add_box_outlined),
           label: Text(l10n.addProduct),
         ),
+        if (items.isEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.amberSoft,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.amber),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Your live shop inventory is empty.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.charcoal,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                FilledButton.icon(
+                  onPressed: () async {
+                    await repo.seedStarterCatalogForShop(shopId);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Loaded starter agro catalog & stock!'),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.auto_awesome_rounded),
+                  label: const Text('Load Starter Agro Catalog (20 Products)'),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
 
         // 4 Category Stock Sections

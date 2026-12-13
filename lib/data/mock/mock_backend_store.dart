@@ -710,4 +710,9 @@ class MockBackendStore extends KrishistockRepository {
     _shops[shopId] = existing.copyWith(verified: verified);
     notifyListeners();
   }
+
+  @override
+  Future<void> seedStarterCatalogForShop(String shopId) async {
+    // Mock store already starts pre-populated with realistic seed data.
+  }
 }

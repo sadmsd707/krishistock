@@ -19,6 +19,7 @@ import '../../domain/entities/reel_post.dart';
 import '../../domain/entities/reservation.dart';
 import '../../domain/entities/shop.dart';
 import '../../domain/repositories/krishistock_repository.dart';
+import '../mock/mock_seed_data.dart';
 import 'firebase_repositories.dart';
 
 /// Production Firestore + FirebaseAuth + Storage + FCM implementation of
@@ -46,6 +47,7 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
   final Map<String, Reservation> _reservations = {};
   final List<ReelPost> _posts = [];
   final Set<String> _likedPostIds = {};
+  final Set<String> _expiringIds = {};
 
   final List<StreamSubscription<dynamic>> _subs = [];
   bool _syncStarted = false;
@@ -819,9 +821,16 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
     if (path == null || path.isEmpty || kIsWeb) return path;
     final file = File(path);
     if (!await file.exists()) return path;
-    final ref = _storage.ref(storagePath);
-    await ref.putFile(file);
-    return ref.getDownloadURL();
+    try {
+      final ref = _storage.ref(storagePath);
+      await ref.putFile(file);
+      return await ref.getDownloadURL();
+    } catch (e) {
+      // Spark free plan projects without Storage enabled gracefully fall back
+      // to storing the local document reference path without blocking the workflow.
+      debugPrint('Firebase Storage unavailable (Spark fallback): $e');
+      return path;
+    }
   }
 
   @override
@@ -921,8 +930,87 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
   }
 
   @override
+  Future<void> seedStarterCatalogForShop(String shopId) async {
+    final batch = _db.batch();
+    final starterProducts = MockSeedData.buildProducts();
+    for (final p in starterProducts) {
+      final prodRef = _db.collection(FirestoreSchema.products).doc(p.id);
+      batch.set(prodRef, {
+        'name': p.name,
+        'brand': p.brand,
+        'category': p.category.firestoreValue,
+        'subCategory': p.subCategory,
+        'packSize': p.packSize,
+        'unit': p.unit,
+        'barcode': p.barcode,
+        'description': p.description,
+        'usageTip': p.usageTip,
+        'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    }
+
+    final starterPrices = <String, double>{
+      'prod_urea': 266,
+      'prod_dap': 1350,
+      'prod_confidor': 315,
+      'prod_soybean_js335': 2450,
+      'prod_cotton_bt': 864,
+      'prod_roundup': 410,
+      'prod_pursuit': 580,
+      'prod_amistar': 685,
+    };
+
+    for (final entry in starterPrices.entries) {
+      final invRef = _db
+          .collection(FirestoreSchema.inventory)
+          .doc('${shopId}_${entry.key}');
+      batch.set(invRef, {
+        'shopId': shopId,
+        'productId': entry.key,
+        'stock': 25,
+        'price': entry.value,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    }
+
+    final postRef = _db.collection(FirestoreSchema.posts).doc('post_starter_$shopId');
+    batch.set(postRef, {
+      'shopId': shopId,
+      'productId': 'prod_urea',
+      'category': ProductCategory.fertilizer.firestoreValue,
+      'subCategory': 'Urea',
+      'type': FeedPostType.newArrival.firestoreValue,
+      'title': 'Fresh IFFCO Neem Urea Stock Available',
+      'caption': 'Live stock at Govt MRP ₹266/bag. Reserve online before visiting.',
+      'offerBadge': 'Live Stock',
+      'cropTag': 'All Crops',
+      'likes': 1,
+      'createdAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    await batch.commit();
+  }
+
+  @override
   void expireStaleReservations() {
-    // Scheduled Cloud Function handles server-side expiration in production.
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return;
+    final now = DateTime.now();
+    for (final res in _reservations.values) {
+      if (res.status == ReservationStatus.active &&
+          now.isAfter(res.validTill) &&
+          !_expiringIds.contains(res.id)) {
+        final shopOwnerMatch = _shops[res.shopId]?.id != null;
+        if (res.farmerId == uid || shopOwnerMatch) {
+          _expiringIds.add(res.id);
+          _db
+              .collection(FirestoreSchema.reservations)
+              .doc(res.id)
+              .update({'status': ReservationStatus.expired.firestoreValue})
+              .catchError((_) => _expiringIds.remove(res.id));
+        }
+      }
+    }
   }
 
   Shop _shopFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {

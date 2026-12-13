@@ -51,12 +51,16 @@ service cloud.firestore {
         request.resource.data.status == 'active' &&
         request.resource.data.qty > 0;
 
-      // Farmer may cancel own active hold; shop owner may mark active hold completed.
+      // Farmer may cancel own active hold; shop owner may mark active hold completed;
+      // either participant may mark an active hold expired once validTill passes (Spark free plan support).
       allow update: if isSignedIn() && resource.data.status == 'active' && (
         (resource.data.farmerId == request.auth.uid &&
           request.resource.data.status == 'cancelled') ||
         (isShopOwner(resource.data.shopId) &&
-          request.resource.data.status == 'completed')
+          request.resource.data.status == 'completed') ||
+        ((resource.data.farmerId == request.auth.uid || isShopOwner(resource.data.shopId)) &&
+          request.resource.data.status == 'expired' &&
+          request.time >= resource.data.validTill)
       );
     }
 

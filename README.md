@@ -65,16 +65,22 @@ The project includes a complete production Firebase backend alongside the reacti
 - **Cloud Functions**: [`functions/index.js`](functions/index.js) (`onReservationCreated` FCM + MSG91/Twilio SMS alert, `onReservationCompleted` farmer pickup notification, and `expireStaleReservations` scheduled every 10 minutes).
 - **Security Rules & Indexes**: [`firestore.rules`](firestore.rules), [`storage.rules`](storage.rules), [`firestore.indexes.json`](firestore.indexes.json), [`firebase.json`](firebase.json).
 
-### Steps to Deploy to Production
+### Steps to Deploy
 
+#### Option A: Firebase Spark (Free) Plan (No Billing Card Needed)
+- **Works free on Spark**: Firebase Phone Auth (SMS OTP + Console Test Phone Numbers), Cloud Firestore (real-time stock, atomic `runTransaction` holds, client-side 3-hour hold expiry via `firestore.rules`), and starter catalog seeding from the Seller Stock Dashboard.
+- Keep `ENABLE_FPNV=false` in `.env` so the app uses free Firebase SMS OTP directly, and deploy Firestore rules + indexes:
+  ```bash
+  firebase deploy --only firestore:rules,firestore:indexes
+  ```
+
+#### Option B: Full Blaze Plan (Adds Cloud Functions, Storage & Carrier FPNV)
 1. **Configure `.env` & Firebase Project**:
-   - Create/select your Firebase project, enable **Phone Auth**, **Cloud Firestore**, **Firebase Storage**, and **Cloud Messaging**.
-   - Copy `.firebaserc.example` to `.firebaserc` and put your Firebase project ID.
-   - Copy `.env.example` to `.env` (`USE_LIVE_FIREBASE=true` + your Firebase keys).
-   - Place `google-services.json` into `android/app/google-services.json` (applied automatically by `android/app/build.gradle.kts`).
-2. **Deploy Backend Rules, Indexes & Cloud Functions**:
+   - Upgrade project to Blaze and enable Storage (`Get Started`) in Firebase Console.
+   - Set `ENABLE_FPNV=true` and `FPNV_VERIFY_ENDPOINT` in `.env`.
+2. **Deploy Rules, Indexes, Storage & Cloud Functions**:
    ```bash
-   cp functions/.env.example functions/.env   # Fill MSG91 / Twilio keys if enabling SMS
+   cp functions/.env.example functions/.env
    npm install --prefix functions
    firebase deploy --only firestore:rules,firestore:indexes,storage,functions
    ```

@@ -217,5 +217,7 @@ abstract class KrishistockRepository extends ChangeNotifier {
     required bool verified,
   });
 
+  Future<void> seedStarterCatalogForShop(String shopId);
+
   void expireStaleReservations();
 }
