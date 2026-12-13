@@ -4,6 +4,8 @@ package com.krishistock.krishistock
 
 import com.google.firebase.pnv.FirebasePhoneNumberVerification
 import com.google.firebase.pnv.FirebasePhoneNumberVerificationException
+import com.google.firebase.pnv.VerificationSupportResult
+import com.google.firebase.pnv.VerifiedPhoneNumberTokenResult
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -27,8 +29,8 @@ class MainActivity : FlutterActivity() {
 
                         val fpnv = FirebasePhoneNumberVerification.getInstance()
                         fpnv.getVerificationSupportInfo()
-                            .addOnSuccessListener { supportResults ->
-                                val supported = supportResults.any { it.isSupported }
+                            .addOnSuccessListener { supportResults: List<VerificationSupportResult> ->
+                                val supported = supportResults.any { it.isSupported() }
                                 result.success(supported)
                             }
                             .addOnFailureListener {
@@ -41,16 +43,16 @@ class MainActivity : FlutterActivity() {
                         enableTestModeIfRequested(testToken)
 
                         val fpnv = FirebasePhoneNumberVerification.getInstance()
-                        fpnv.getVerifiedPhoneNumber(this)
-                            .addOnSuccessListener { tokenResult ->
+                        fpnv.getVerifiedPhoneNumber(this@MainActivity)
+                            .addOnSuccessListener { tokenResult: VerifiedPhoneNumberTokenResult ->
                                 result.success(
                                     mapOf(
-                                        "phoneNumber" to tokenResult.phoneNumber,
-                                        "token" to tokenResult.token,
+                                        "phoneNumber" to tokenResult.getPhoneNumber(),
+                                        "token" to tokenResult.getToken(),
                                     ),
                                 )
                             }
-                            .addOnFailureListener { e ->
+                            .addOnFailureListener { e: Exception ->
                                 val code = if (e is FirebasePhoneNumberVerificationException) {
                                     "PNV_${e.errorCode}"
                                 } else {
@@ -71,7 +73,6 @@ class MainActivity : FlutterActivity() {
             FirebasePhoneNumberVerification.getInstance().enableTestSession(testToken)
             testSessionConfigured = true
         } catch (_: Exception) {
-            // Safe no-op if already enabled for this process
             testSessionConfigured = true
         }
     }
