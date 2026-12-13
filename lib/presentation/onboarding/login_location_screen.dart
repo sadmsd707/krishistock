@@ -9,6 +9,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_provider.dart';
 import '../../core/widgets/krishistock_logo.dart';
 import '../../data/firebase/firebase_config.dart';
+import '../../data/firebase/pnv_service.dart';
 import '../farmer/farmer_shell.dart';
 import '../farmer/widgets/location_picker_sheet.dart';
 import '../providers/app_providers.dart';
@@ -27,7 +28,9 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
   final TextEditingController _otpCtrl = TextEditingController();
   final TextEditingController _nameCtrl = TextEditingController();
 
+  final FirebasePnvService _pnvService = FirebasePnvService();
   bool _otpSent = false;
+  bool _pnvAvailable = false;
   bool _autoVerifying = false;
   bool _submitting = false;
   String? _verificationId;
@@ -39,7 +42,16 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _trySilentGpsDetect();
+      _checkPnvSupport();
     });
+  }
+
+  Future<void> _checkPnvSupport() async {
+    if (!FirebaseConfig.isFirebaseInitialized) return;
+    final supported = await _pnvService.isCarrierVerificationSupported();
+    if (mounted && supported) {
+      setState(() => _pnvAvailable = true);
+    }
   }
 
   @override
@@ -144,6 +156,34 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
             name: _nameCtrl.text,
           );
 
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      _navigateToHome(mode);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errorText = e.toString();
+      });
+    }
+  }
+
+  Future<void> _signInViaCarrierPnv() async {
+    setState(() {
+      _errorText = null;
+      _submitting = true;
+    });
+    try {
+      final verifiedE164 = await _pnvService.signInWithCarrierVerification();
+      final digits = verifiedE164.replaceAll(RegExp(r'[^0-9]'), '');
+      final tenDigit =
+          digits.length >= 10 ? digits.substring(digits.length - 10) : digits;
+      final mode = ref.read(sessionProvider).selectedMode;
+      await ref.read(sessionProvider.notifier).loginWithPhone(
+            phone: tenDigit,
+            mode: mode,
+            name: _nameCtrl.text,
+          );
       if (!mounted) return;
       setState(() => _submitting = false);
       _navigateToHome(mode);
@@ -379,12 +419,20 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      if (!_otpSent)
+                      if (!_otpSent) ...[
                         ElevatedButton(
-                          onPressed: _sendOtp,
+                          onPressed: _submitting ? null : _sendOtp,
                           child: Text(l10n.sendOtp),
-                        )
-                      else ...[
+                        ),
+                        if (_pnvAvailable) ...[
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: _submitting ? null : _signInViaCarrierPnv,
+                            icon: const Icon(Icons.sim_card_outlined),
+                            label: Text(l10n.instantCarrierVerify),
+                          ),
+                        ],
+                      ] else ...[
                         if (_autoVerifying)
                           Container(
                             padding: const EdgeInsets.all(12),

@@ -61,6 +61,7 @@ The project includes a complete production Firebase backend alongside the reacti
 
 - **Environment Config**: [`.env.example`](.env.example) (copy to `.env`, gitignored) + [`EnvConfig`](lib/core/config/env_config.dart).
 - **Flutter Firestore Repository**: [`FirestoreKrishistockRepository`](lib/data/firebase/firestore_krishistock_repository.dart) with live snapshot sync, real Phone OTP auth, Firebase Storage uploads, FCM registration, and atomic `runTransaction` reservations & handovers.
+- **Firebase Phone Number Verification (FPNV)**: Android native bridge in [`MainActivity.kt`](android/app/src/main/kotlin/com/krishistock/krishistock/MainActivity.kt) + [`FirebasePnvService`](lib/data/firebase/pnv_service.dart) + Cloud Function `verifyPnvLogin` in [`functions/index.js`](functions/index.js). For SIM-less testing only, place your Firebase Console test token in local `.env` (`FPNV_TEST_TOKEN`) and `FPNV_ALLOW_TEST_TOKENS=true` in `functions/.env`; keep `FPNV_TEST_TOKEN=` empty and `FPNV_ALLOW_TEST_TOKENS=false` in production.
 - **Cloud Functions**: [`functions/index.js`](functions/index.js) (`onReservationCreated` FCM + MSG91/Twilio SMS alert, `onReservationCompleted` farmer pickup notification, and `expireStaleReservations` scheduled every 10 minutes).
 - **Security Rules & Indexes**: [`firestore.rules`](firestore.rules), [`storage.rules`](storage.rules), [`firestore.indexes.json`](firestore.indexes.json), [`firebase.json`](firebase.json).
 

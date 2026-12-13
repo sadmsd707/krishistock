@@ -86,6 +86,25 @@ class EnvConfig {
         const String.fromEnvironment('GOOGLE_MAPS_API_KEY'),
       );
 
+  static bool get enableFpnv {
+    final val = _get(
+      'ENABLE_FPNV',
+      const String.fromEnvironment('ENABLE_FPNV'),
+      fallback: 'true',
+    ).toLowerCase();
+    return val == 'true' || val == '1';
+  }
+
+  static String get fpnvTestToken => _get(
+        'FPNV_TEST_TOKEN',
+        const String.fromEnvironment('FPNV_TEST_TOKEN'),
+      );
+
+  static String get fpnvVerifyEndpoint => _get(
+        'FPNV_VERIFY_ENDPOINT',
+        const String.fromEnvironment('FPNV_VERIFY_ENDPOINT'),
+      );
+
   static bool get hasValidFirebaseOptions {
     return firebaseProjectId.isNotEmpty &&
         !firebaseProjectId.startsWith('your-') &&

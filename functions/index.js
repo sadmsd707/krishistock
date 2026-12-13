@@ -2,7 +2,10 @@
 // Firebase Cloud Functions for Krishistock Production Backend.
 
 const admin = require("firebase-admin");
+const { getAuth } = require("firebase-admin/auth");
+const { getPhoneNumberVerification } = require("firebase-admin/phone-number-verification");
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
+const { onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const logger = require("firebase-functions/logger");
 
@@ -196,5 +199,66 @@ exports.expireStaleReservations = onSchedule(
     }
     await batch.commit();
     logger.info(`Expired ${expiredSnap.size} stale holds.`);
+  },
+);
+
+/**
+ * Verifies a Firebase Phone Number Verification (FPNV) JWT issued by the Android SDK,
+ * extracts the carrier-verified phone number, and mints a Firebase Custom Auth token.
+ */
+exports.verifyPnvLogin = onRequest(
+  {
+    region: "asia-south1",
+    cors: true,
+  },
+  async (req, res) => {
+    if (req.method !== "POST") {
+      res.status(405).json({ error: "Method not allowed" });
+      return;
+    }
+    try {
+      const pnvToken = req.body && req.body.pnvToken;
+      if (!pnvToken || typeof pnvToken !== "string") {
+        res.status(400).json({ error: "Missing pnvToken" });
+        return;
+      }
+
+      const decoded = await getPhoneNumberVerification().verifyToken(pnvToken);
+      const phoneNumber = decoded.phoneNumber || decoded.sub;
+      if (!phoneNumber) {
+        res.status(400).json({ error: "Verified phone number claim missing" });
+        return;
+      }
+
+      // Reject Firebase Console test tokens when running strictly in production
+      if (decoded.test_number === true && process.env.FPNV_ALLOW_TEST_TOKENS !== "true") {
+        res.status(403).json({ error: "Test PNV tokens are disabled in production" });
+        return;
+      }
+
+      const auth = getAuth();
+      let uid;
+      try {
+        const existing = await auth.getUserByPhoneNumber(phoneNumber);
+        uid = existing.uid;
+      } catch (err) {
+        if (err && err.code === "auth/user-not-found") {
+          const created = await auth.createUser({ phoneNumber });
+          uid = created.uid;
+        } else {
+          throw err;
+        }
+      }
+
+      const customToken = await auth.createCustomToken(uid, {
+        phoneVerifiedViaPNV: true,
+        phoneNumber,
+      });
+
+      res.status(200).json({ customToken, phoneNumber, uid });
+    } catch (error) {
+      logger.error("FPNV token verification failed", error);
+      res.status(401).json({ error: error.message || "PNV verification failed" });
+    }
   },
 );

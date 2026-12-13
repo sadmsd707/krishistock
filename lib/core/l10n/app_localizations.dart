@@ -77,6 +77,11 @@ class AppLocalizations {
     'तपासा आणि पुढे जा',
   );
   String get autoVerifyNow => _tr('Auto-Verify OTP', 'OTP ऑटो-सत्यापित करें', 'OTP ऑटो-तपासा');
+  String get instantCarrierVerify => _tr(
+    'Instant Verify (No SMS)',
+    'तुरंत सत्यापन (बिना SMS)',
+    'त्वरित पडताळणी (SMS शिवाय)',
+  );
   String get browseWithoutLogin => _tr(
     'Browse without login',
     'बिना लॉगिन के देखें',
