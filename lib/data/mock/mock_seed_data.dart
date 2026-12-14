@@ -135,6 +135,19 @@ class MockSeedData {
       imageAssetTag: ProductMediaHelper.seedSoybean,
     ),
     Product(
+      id: 'prod_soybean_kds726',
+      name: 'KDS-726 Phule Sangam Soybean',
+      brand: 'Mahabeej',
+      category: ProductCategory.seed,
+      subCategory: 'Soybean',
+      packSize: '25 kg',
+      unit: 'bag',
+      barcode: '8901234560109',
+      description: 'Rust-tolerant high-oil soybean seed variety suited for medium soil.',
+      usageTip: 'Sow 25-30 kg/acre at 45x5 cm spacing with Rhizobium seed coat.',
+      imageAssetTag: ProductMediaHelper.seedSoybean,
+    ),
+    Product(
       id: 'prod_cotton_bt',
       name: 'Ajeet-155 Bt Cotton',
       brand: 'Ajeet Seeds',
@@ -223,7 +236,20 @@ class MockSeedData {
       barcode: '8901234560108',
       description: 'Wilt & sterility mosaic resistant red gram variety for intercropping.',
       usageTip: 'Ideal for intercropping with Soybean at 4:2 row ratio.',
-      imageAssetTag: ProductMediaHelper.seedSoybean,
+      imageAssetTag: ProductMediaHelper.seedPulses,
+    ),
+    Product(
+      id: 'prod_groundnut_tg37a',
+      name: 'Phule Pragati Groundnut Seeds',
+      brand: 'Mahabeej',
+      category: ProductCategory.seed,
+      subCategory: 'Other',
+      packSize: '20 kg',
+      unit: 'bag',
+      barcode: '8901234560110',
+      description: 'Bold-seeded bunch groundnut variety with early 105-day maturity.',
+      usageTip: 'Apply gypsum 200 kg/acre at pegging stage for well-filled pods.',
+      imageAssetTag: ProductMediaHelper.seedPulses,
     ),
 
     // FERTILIZERS
@@ -264,7 +290,7 @@ class MockSeedData {
       barcode: '8901234560013',
       description: '100% water soluble balanced NPK for drip fertigation & foliar spray.',
       usageTip: 'Use 5 g/litre foliar spray or 3 kg/acre through drip during vegetative stage.',
-      imageAssetTag: ProductMediaHelper.fertilizerBag,
+      imageAssetTag: ProductMediaHelper.fertilizerNpk,
     ),
     Product(
       id: 'prod_organic_prom',
@@ -277,7 +303,7 @@ class MockSeedData {
       barcode: '8901234560014',
       description: 'Phosphate-rich organic manure that improves soil carbon & microbial life.',
       usageTip: 'Broadcast 2 bags/acre during final land preparation.',
-      imageAssetTag: ProductMediaHelper.fertilizerBag,
+      imageAssetTag: ProductMediaHelper.fertilizerOrganic,
     ),
     Product(
       id: 'prod_zinc',
@@ -290,7 +316,72 @@ class MockSeedData {
       barcode: '8901234560015',
       description: 'Quickly corrects zinc deficiency and yellowing in young leaves.',
       usageTip: 'Mix 1 g/litre of water and spray evenly during cool morning hours.',
+      imageAssetTag: ProductMediaHelper.fertilizerNpk,
+    ),
+    Product(
+      id: 'prod_mop',
+      name: 'IPL Muriate of Potash (MOP)',
+      brand: 'IPL',
+      category: ProductCategory.fertilizer,
+      subCategory: 'NPK',
+      packSize: '50 kg',
+      unit: 'bag',
+      barcode: '8901234560016',
+      description: '60% Potash (K2O) for grain weight, onion bulb quality & wilt tolerance.',
+      usageTip: 'Apply 25 kg/acre basal dose in potassium-deficient soils.',
       imageAssetTag: ProductMediaHelper.fertilizerBag,
+    ),
+    Product(
+      id: 'prod_npk_102626',
+      name: 'IFFCO NPK 10:26:26',
+      brand: 'IFFCO',
+      category: ProductCategory.fertilizer,
+      subCategory: 'NPK',
+      packSize: '50 kg',
+      unit: 'bag',
+      barcode: '8901234560017',
+      description: 'Complex NPK basal fertilizer rich in Phosphorus & Potassium.',
+      usageTip: 'Apply 1 bag/acre during sowing of cotton, soybean & sugarcane.',
+      imageAssetTag: ProductMediaHelper.fertilizerBag,
+    ),
+    Product(
+      id: 'prod_ssp',
+      name: 'Single Super Phosphate (SSP)',
+      brand: 'Bharat',
+      category: ProductCategory.fertilizer,
+      subCategory: 'DAP',
+      packSize: '50 kg',
+      unit: 'bag',
+      barcode: '8901234560018',
+      description: '16% Phosphorus + 11% Sulphur + Calcium ideal for oilseeds & onion.',
+      usageTip: 'Best basal phosphorus & sulphur source for groundnut & soybean.',
+      imageAssetTag: ProductMediaHelper.fertilizerBag,
+    ),
+    Product(
+      id: 'prod_vermicompost',
+      name: 'KrishiGold Vermicompost',
+      brand: 'KrishiBio',
+      category: ProductCategory.fertilizer,
+      subCategory: 'Organic',
+      packSize: '40 kg',
+      unit: 'bag',
+      barcode: '8901234560019',
+      description: 'Nutrient-dense earthworm compost improving root aeration & moisture.',
+      usageTip: 'Mix 3-4 bags/acre around fruit tree basins or vegetable beds.',
+      imageAssetTag: ProductMediaHelper.fertilizerOrganic,
+    ),
+    Product(
+      id: 'prod_boron',
+      name: 'Boron 20% + Calcium Foliar',
+      brand: 'Mahadhan',
+      category: ProductCategory.fertilizer,
+      subCategory: 'Other',
+      packSize: '1 kg',
+      unit: 'packet',
+      barcode: '8901234560020',
+      description: 'Prevents flower drop, fruit cracking, and hollow stem in vegetables.',
+      usageTip: 'Spray 1.5 g/litre at pre-flowering and fruit setting stages.',
+      imageAssetTag: ProductMediaHelper.fertilizerNpk,
     ),
 
     // PESTICIDES
@@ -357,6 +448,71 @@ class MockSeedData {
       barcode: '8901234560032',
       description: 'Flonicamid 50% WG selective control for whitefly & jassids in cotton/chilli.',
       usageTip: 'Dissolve 60-80 g in 150-200 L water per acre.',
+      imageAssetTag: ProductMediaHelper.pesticideBottle,
+    ),
+    Product(
+      id: 'prod_coragen',
+      name: 'FMC Coragen Insecticide',
+      brand: 'FMC',
+      category: ProductCategory.pesticide,
+      subCategory: 'Insecticides',
+      packSize: '60 ml',
+      unit: 'bottle',
+      barcode: '8901234560033',
+      description: 'Chlorantraniliprole 18.5% SC long-duration bollworm & pod borer control.',
+      usageTip: 'Mix 0.3 ml/litre of water at early larval infestation.',
+      imageAssetTag: ProductMediaHelper.pesticideBottle,
+    ),
+    Product(
+      id: 'prod_saaf',
+      name: 'UPL Saaf Systemic Fungicide',
+      brand: 'UPL',
+      category: ProductCategory.pesticide,
+      subCategory: 'Fungicides',
+      packSize: '500 g',
+      unit: 'packet',
+      barcode: '8901234560034',
+      description: 'Carbendazim + Mancozeb dual-action contact & systemic fungicide.',
+      usageTip: 'Use 2 g/litre foliar spray or 2 g/kg seed treatment.',
+      imageAssetTag: ProductMediaHelper.pesticideBottle,
+    ),
+    Product(
+      id: 'prod_karate',
+      name: 'Syngenta Karate Insecticide',
+      brand: 'Syngenta',
+      category: ProductCategory.pesticide,
+      subCategory: 'Insecticides',
+      packSize: '250 ml',
+      unit: 'bottle',
+      barcode: '8901234560035',
+      description: 'Lambda-cyhalothrin 5% EC fast knockdown against thrips & caterpillars.',
+      usageTip: 'Spray 1 ml/litre during cool evening hours.',
+      imageAssetTag: ProductMediaHelper.pesticideBottle,
+    ),
+    Product(
+      id: 'prod_trichoderma',
+      name: 'BioShield Trichoderma Viride',
+      brand: 'KrishiBio',
+      category: ProductCategory.pesticide,
+      subCategory: 'Bio-Control',
+      packSize: '1 kg',
+      unit: 'packet',
+      barcode: '8901234560036',
+      description: 'Beneficial fungal bio-control protecting roots from soil wilt & rot.',
+      usageTip: 'Mix 2 kg with 50 kg well-rotted compost per acre before sowing.',
+      imageAssetTag: ProductMediaHelper.fertilizerOrganic,
+    ),
+    Product(
+      id: 'prod_sticker',
+      name: 'Silwet Silicon Spreader Sticker',
+      brand: 'UPL',
+      category: ProductCategory.pesticide,
+      subCategory: 'Other',
+      packSize: '100 ml',
+      unit: 'bottle',
+      barcode: '8901234560037',
+      description: 'Rainfast super-spreader adjuvant improving foliar pesticide absorption.',
+      usageTip: 'Add 0.3 ml per litre of final spray tank solution.',
       imageAssetTag: ProductMediaHelper.pesticideBottle,
     ),
 
@@ -426,6 +582,71 @@ class MockSeedData {
       usageTip: 'Avoid drift onto neighbouring cotton or vegetable plots.',
       imageAssetTag: ProductMediaHelper.herbicideBottle,
     ),
+    Product(
+      id: 'prod_atrazine',
+      name: 'Dhanuka Atrazine 50% WP',
+      brand: 'Dhanuka',
+      category: ProductCategory.herbicide,
+      subCategory: 'Pre-Emergent',
+      packSize: '500 g',
+      unit: 'packet',
+      barcode: '8901234560046',
+      description: 'Selective pre & early post-emergent weed control in maize & sugarcane.',
+      usageTip: 'Apply 500 g/acre evenly on moist soil before weed germination.',
+      imageAssetTag: ProductMediaHelper.herbicideBottle,
+    ),
+    Product(
+      id: 'prod_oxygold',
+      name: 'Goal Oxyfluorfen 23.5% EC',
+      brand: 'Corteva',
+      category: ProductCategory.herbicide,
+      subCategory: 'Pre-Emergent',
+      packSize: '250 ml',
+      unit: 'bottle',
+      barcode: '8901234560047',
+      description: 'Long-residual weedicide specially suited for onion & garlic nurseries.',
+      usageTip: 'Spray 1-1.5 ml/litre right after transplanting & light irrigation.',
+      imageAssetTag: ProductMediaHelper.herbicideBottle,
+    ),
+    Product(
+      id: 'prod_gramoxone',
+      name: 'Gramoxone Paraquat 24% SL',
+      brand: 'Syngenta',
+      category: ProductCategory.herbicide,
+      subCategory: 'Glyphosate',
+      packSize: '1 L',
+      unit: 'bottle',
+      barcode: '8901234560048',
+      description: 'Fast contact non-selective weed burn-down for inter-row & orchard paths.',
+      usageTip: 'Use protective spray hood between crop rows; mix 4 ml/litre.',
+      imageAssetTag: ProductMediaHelper.herbicideBottle,
+    ),
+    Product(
+      id: 'prod_imazethapyr',
+      name: 'Weedblock Imazethapyr 10%',
+      brand: 'Godrej Agro',
+      category: ProductCategory.herbicide,
+      subCategory: 'Selective',
+      packSize: '500 ml',
+      unit: 'bottle',
+      barcode: '8901234560049',
+      description: 'Controls both grassy & broadleaf weeds in groundnut and soybean.',
+      usageTip: 'Mix 2 ml/litre and spray 15-21 days after crop emergence.',
+      imageAssetTag: ProductMediaHelper.herbicideBottle,
+    ),
+    Product(
+      id: 'prod_metribuzin',
+      name: 'Sencor Metribuzin 70% WP',
+      brand: 'Bayer',
+      category: ProductCategory.herbicide,
+      subCategory: 'Other',
+      packSize: '100 g',
+      unit: 'packet',
+      barcode: '8901234560050',
+      description: 'Pre/early-post herbicide for sugarcane, potato, wheat & tomato plots.',
+      usageTip: 'Follow exact crop-wise gram dosage per acre on moist soil.',
+      imageAssetTag: ProductMediaHelper.herbicideBottle,
+    ),
   ];
 
   static List<InventoryItem> buildInventory(DateTime now) {
@@ -456,6 +677,11 @@ class MockSeedData {
     add('inv_raut_stomp', 'shop_raut', 'prod_stomp', 9, 480, 48);
     add('inv_raut_maize', 'shop_raut', 'prod_maize_p3396', 24, 1480, 10);
     add('inv_raut_tur', 'shop_raut', 'prod_tur_bsmr736', 20, 760, 16);
+    add('inv_raut_soybean_kds', 'shop_raut', 'prod_soybean_kds726', 22, 2580, 14);
+    add('inv_raut_mop', 'shop_raut', 'prod_mop', 18, 1650, 26);
+    add('inv_raut_coragen', 'shop_raut', 'prod_coragen', 15, 780, 9);
+    add('inv_raut_sticker', 'shop_raut', 'prod_sticker', 30, 260, 13);
+    add('inv_raut_oxygold', 'shop_raut', 'prod_oxygold', 14, 490, 21);
 
     // Kisan Seva Krishi Kendra (1.1 km)
     add('inv_kisan_urea', 'shop_kisan', 'prod_urea', 18, 270, 9);
@@ -469,6 +695,11 @@ class MockSeedData {
     add('inv_kisan_confidor', 'shop_kisan', 'prod_confidor', 16, 325, 15);
     add('inv_kisan_neem', 'shop_kisan', 'prod_neem_oil', 25, 430, 42);
     add('inv_kisan_pursuit', 'shop_kisan', 'prod_pursuit', 14, 580, 20);
+    add('inv_kisan_vermicompost', 'shop_kisan', 'prod_vermicompost', 40, 480, 12);
+    add('inv_kisan_boron', 'shop_kisan', 'prod_boron', 22, 410, 25);
+    add('inv_kisan_saaf', 'shop_kisan', 'prod_saaf', 28, 390, 17);
+    add('inv_kisan_trichoderma', 'shop_kisan', 'prod_trichoderma', 24, 280, 19);
+    add('inv_kisan_atrazine', 'shop_kisan', 'prod_atrazine', 20, 295, 23);
 
     // Mahalaxmi Agro Traders (3.8 km)
     add('inv_maha_urea', 'shop_mahalaxmi', 'prod_urea', 55, 265, 28);
@@ -479,6 +710,10 @@ class MockSeedData {
     add('inv_maha_ulala', 'shop_mahalaxmi', 'prod_ulala', 19, 510, 13);
     add('inv_maha_roundup', 'shop_mahalaxmi', 'prod_roundup', 0, 398, 65);
     add('inv_maha_24d', 'shop_mahalaxmi', 'prod_24d', 26, 240, 44);
+    add('inv_maha_npk_102626', 'shop_mahalaxmi', 'prod_npk_102626', 36, 1470, 20);
+    add('inv_maha_ssp', 'shop_mahalaxmi', 'prod_ssp', 44, 520, 35);
+    add('inv_maha_karate', 'shop_mahalaxmi', 'prod_karate', 18, 345, 29);
+    add('inv_maha_gramoxone', 'shop_mahalaxmi', 'prod_gramoxone', 21, 425, 32);
 
     // Sahyadri Beej Bhandar (5.4 km)
     add('inv_sahy_soybean', 'shop_sahyadri', 'prod_soybean_js335', 48, 2390, 8);
@@ -491,12 +726,17 @@ class MockSeedData {
     add('inv_sahy_tur', 'shop_sahyadri', 'prod_tur_bsmr736', 32, 745, 7);
     add('inv_sahy_okra', 'shop_sahyadri', 'prod_okra_radhika', 25, 610, 15);
     add('inv_sahy_maize', 'shop_sahyadri', 'prod_maize_p3396', 28, 1465, 11);
+    add('inv_sahy_groundnut', 'shop_sahyadri', 'prod_groundnut_tg37a', 19, 2650, 9);
+    add('inv_sahy_soybean_kds', 'shop_sahyadri', 'prod_soybean_kds726', 26, 2540, 18);
+    add('inv_sahy_imazethapyr', 'shop_sahyadri', 'prod_imazethapyr', 15, 640, 27);
 
     // Greenfield Agro Mart (Niphad)
     add('inv_green_urea', 'shop_greenfield', 'prod_urea', 80, 266, 17);
     add('inv_green_tomato', 'shop_greenfield', 'prod_tomato_abhinav', 34, 525, 21);
     add('inv_green_targa', 'shop_greenfield', 'prod_targa', 20, 750, 39);
     add('inv_green_confidor', 'shop_greenfield', 'prod_confidor', 24, 310, 14);
+    add('inv_green_metribuzin', 'shop_greenfield', 'prod_metribuzin', 22, 310, 16);
+    add('inv_green_coragen', 'shop_greenfield', 'prod_coragen', 12, 790, 28);
 
     // Unverified shop (should NOT show to farmers until verified)
     add('inv_unv_urea', 'shop_unverified_demo', 'prod_urea', 50, 250, 3);

@@ -11,7 +11,11 @@ class ProductMediaHelper {
   static const String seedOnion = 'assets/images/products/seed_onion.jpg';
   static const String seedTomato = 'assets/images/products/seed_tomato.jpg';
   static const String seedMaize = 'assets/images/products/seed_maize.jpg';
+  static const String seedPulses = 'assets/images/products/seed_pulses.jpg';
   static const String fertilizerBag = 'assets/images/products/fertilizer_urea.jpg';
+  static const String fertilizerNpk = 'assets/images/products/fertilizer_npk.jpg';
+  static const String fertilizerOrganic =
+      'assets/images/products/fertilizer_organic.jpg';
   static const String pesticideBottle = 'assets/images/products/pesticide_bottle.jpg';
   static const String herbicideBottle = 'assets/images/products/herbicide_bottle.jpg';
 
@@ -41,12 +45,23 @@ class ProductMediaHelper {
           case 'vegetables':
             return seedTomato;
           case 'other':
+            return seedPulses;
           default:
             return seedMaize;
         }
       case ProductCategory.fertilizer:
-        return fertilizerBag;
+        switch (sub) {
+          case 'npk':
+          case 'micronutrients':
+          case 'other':
+            return fertilizerNpk;
+          case 'organic':
+            return fertilizerOrganic;
+          default:
+            return fertilizerBag;
+        }
       case ProductCategory.pesticide:
+        if (sub == 'bio-control') return fertilizerOrganic;
         return pesticideBottle;
       case ProductCategory.herbicide:
         return herbicideBottle;

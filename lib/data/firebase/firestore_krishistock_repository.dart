@@ -911,8 +911,9 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
     }
 
     final starterPrices = <String, double>{
-      // Seeds
+      // Seeds (10)
       'prod_soybean_js335': 2450,
+      'prod_soybean_kds726': 2580,
       'prod_cotton_bt': 864,
       'prod_wheat_lokwan': 1920,
       'prod_onion_n53': 890,
@@ -920,27 +921,44 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
       'prod_okra_radhika': 620,
       'prod_maize_p3396': 1480,
       'prod_tur_bsmr736': 760,
-      // Fertilizers
+      'prod_groundnut_tg37a': 2650,
+      // Fertilizers (10)
       'prod_urea': 266,
       'prod_dap': 1350,
       'prod_npk_191919': 1410,
       'prod_organic_prom': 610,
       'prod_zinc': 335,
-      // Pesticides
+      'prod_mop': 1650,
+      'prod_npk_102626': 1470,
+      'prod_ssp': 520,
+      'prod_vermicompost': 480,
+      'prod_boron': 410,
+      // Pesticides (10)
       'prod_confidor': 315,
       'prod_amistar': 685,
       'prod_neem_oil': 430,
       'prod_gaucho': 485,
       'prod_ulala': 510,
-      // Herbicides
+      'prod_coragen': 780,
+      'prod_saaf': 390,
+      'prod_karate': 345,
+      'prod_trichoderma': 280,
+      'prod_sticker': 260,
+      // Herbicides (10)
       'prod_stomp': 480,
       'prod_pursuit': 580,
       'prod_roundup': 410,
       'prod_targa': 745,
       'prod_24d': 240,
+      'prod_atrazine': 295,
+      'prod_oxygold': 490,
+      'prod_gramoxone': 425,
+      'prod_imazethapyr': 640,
+      'prod_metribuzin': 310,
     };
 
     for (final entry in starterPrices.entries) {
+      if (_findInventory(shopId, entry.key) != null) continue;
       final invRef = _db
           .collection(FirestoreSchema.inventory)
           .doc('${shopId}_${entry.key}');

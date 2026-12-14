@@ -10,6 +10,7 @@ import '../../../core/utils/product_media_helper.dart';
 import '../../../core/utils/time_utils.dart';
 import '../../../core/widgets/agro_product_art.dart';
 import '../../../core/widgets/quantity_stepper.dart';
+import '../../../data/firebase/firebase_config.dart';
 import '../../../domain/repositories/krishistock_repository.dart';
 import '../../providers/app_providers.dart';
 
@@ -80,7 +81,8 @@ class SellerStockDashboardScreen extends ConsumerWidget {
           icon: const Icon(Icons.add_box_outlined),
           label: Text(l10n.addProduct),
         ),
-        if (items.isEmpty) ...[
+        if (items.isEmpty ||
+            (FirebaseConfig.isFirebaseInitialized && items.length < 40)) ...[
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(14),
@@ -92,9 +94,11 @@ class SellerStockDashboardScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Your live shop inventory is empty.',
-                  style: TextStyle(
+                Text(
+                  items.isEmpty
+                      ? 'Your live shop inventory is empty.'
+                      : 'Starter catalog update (${items.length}/40 stocked).',
+                  style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     color: AppColors.charcoal,
                   ),
@@ -112,7 +116,7 @@ class SellerStockDashboardScreen extends ConsumerWidget {
                     }
                   },
                   icon: const Icon(Icons.auto_awesome_rounded),
-                  label: const Text('Load Starter Agro Catalog (23 Products)'),
+                  label: const Text('Load Starter Agro Catalog (40 Products)'),
                 ),
               ],
             ),

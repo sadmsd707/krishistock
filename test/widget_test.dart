@@ -119,6 +119,38 @@ void main() {
       expect(EnvConfig.hasValidFirebaseOptions, isFalse);
       expect(FirebaseConfig.isFirebaseInitialized, isFalse);
     });
+
+    test('Every category has at least 10 priced items with product images', () {
+      final store = MockBackendStore();
+      final products = store.getAllProducts();
+      for (final category in ProductCategory.values) {
+        final catProducts = products.where((p) => p.category == category).toList();
+        expect(
+          catProducts.length,
+          greaterThanOrEqualTo(10),
+          reason: '${category.name} should have at least 10 products',
+        );
+        for (final p in catProducts) {
+          expect(p.imageAssetTag, startsWith('assets/images/products/'));
+        }
+
+        final feed = store.getFeedForCategory(
+          category: category,
+          subCategory: 'all',
+          farmerLat: 19.8453,
+          farmerLng: 73.9977,
+        );
+        final distinctProducts = feed.map((e) => e.product.id).toSet();
+        expect(
+          distinctProducts.length,
+          greaterThanOrEqualTo(10),
+          reason: '${category.name} feed should surface at least 10 distinct items',
+        );
+        for (final entry in feed) {
+          expect(entry.inventory?.price ?? 0, greaterThan(0));
+        }
+      }
+    });
   });
 
   group('Krishistock UI Flow Tests', () {

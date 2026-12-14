@@ -53,7 +53,7 @@
    - Products grouped across `Seeds`, `Fertilizers`, `Pesticides`, and `Herbicides` with quick `[-]` / `[+]` stock steppers and inline price editing.
    - Automatic `"Updated X min ago"` refresh on every change.
    - **Barcode Scanner** (`mobile_scanner`) to add incoming shipment boxes straight to stock.
-   - **Add Product**, **Post Offer** media composer, and 1-tap **Load Starter Agro Catalog (23 Products)** for onboarding live Firestore shops with full Seeds and agro pricing.
+   - **Add Product**, **Post Offer** media composer, and 1-tap **Load Starter Agro Catalog (40 Products)** for onboarding live Firestore shops with 10+ priced items per category.
 4. **Reservations & Handover** ([`SellerReservationsScreen`](lib/presentation/seller/screens/seller_reservations_screen.dart)): Review incoming holds (customer name, quantity, 4-digit booking code, expiry countdown) and confirm **"Handed Over"** after code verification to permanently deduct bags from total stock.
 
 ---
@@ -200,7 +200,7 @@ Works without a billing card using **Firebase Phone Auth (SMS OTP)** and **Cloud
    flutter pub get
    flutter run --dart-define-from-file=.env
    ```
-5. **Initial Seller Onboarding**: Sign in as a Seller, set `verified: true` on the shop document in Firestore Console, and tap **Load Starter Agro Catalog (23 Products)** on the Seller Stock Dashboard.
+5. **Initial Seller Onboarding**: Sign in as a Seller, set `verified: true` on the shop document in Firestore Console, and tap **Load Starter Agro Catalog (40 Products)** on the Seller Stock Dashboard.
 
 > **Spark Plan Behavior**: Active holds past `validTill` are expired client-side (`expireStaleReservations`) within [`firestore.rules`](firestore.rules), and local document picks fall back gracefully when Firebase Storage is not enabled.
 
