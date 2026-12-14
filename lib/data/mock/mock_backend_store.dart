@@ -1,6 +1,7 @@
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/code_generator.dart';
 import '../../core/utils/distance_utils.dart';
+import '../../core/utils/product_media_helper.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/inventory_item.dart';
 import '../../domain/entities/product.dart';
@@ -8,6 +9,7 @@ import '../../domain/entities/reel_post.dart';
 import '../../domain/entities/reservation.dart';
 import '../../domain/entities/shop.dart';
 import '../../domain/repositories/krishistock_repository.dart';
+import '../feed_entry_builder.dart';
 import 'mock_seed_data.dart';
 
 /// Reactive, atomic in-memory data store that powers both Farmer and Seller
@@ -290,72 +292,18 @@ class MockBackendStore extends KrishistockRepository {
     required double farmerLat,
     required double farmerLng,
   }) {
-    final entries = <FeedEntry>[];
-    for (final post in _posts) {
-      if (post.category != category) continue;
-      if (subCategory != 'all' &&
-          post.subCategory.toLowerCase() != subCategory.toLowerCase()) {
-        continue;
-      }
-      final shop = _shops[post.shopId];
-      if (shop == null || !shop.verified) continue;
-      final product = _products[post.productId];
-      if (product == null) continue;
-      final inv = _findInventory(shop.id, product.id);
-      final live = inv == null ? 0 : getLiveStock(shop.id, product.id);
-      final distKm = DistanceUtils.calculateKm(
-        fromLat: farmerLat,
-        fromLng: farmerLng,
-        toLat: shop.latitude,
-        toLng: shop.longitude,
-      );
-      entries.add(
-        FeedEntry(
-          post: post,
-          shop: shop,
-          product: product,
-          inventory: inv,
-          liveStock: live,
-          distanceKm: distKm,
-        ),
-      );
-    }
-    entries.sort((a, b) => b.post.createdAt.compareTo(a.post.createdAt));
-    return entries;
-  }
-
-  @override
-  List<FeedEntry> getAllReels({
-    required double farmerLat,
-    required double farmerLng,
-  }) {
-    final entries = <FeedEntry>[];
-    for (final post in _posts) {
-      final shop = _shops[post.shopId];
-      if (shop == null || !shop.verified) continue;
-      final product = _products[post.productId];
-      if (product == null) continue;
-      final inv = _findInventory(shop.id, product.id);
-      final live = inv == null ? 0 : getLiveStock(shop.id, product.id);
-      final distKm = DistanceUtils.calculateKm(
-        fromLat: farmerLat,
-        fromLng: farmerLng,
-        toLat: shop.latitude,
-        toLng: shop.longitude,
-      );
-      entries.add(
-        FeedEntry(
-          post: post,
-          shop: shop,
-          product: product,
-          inventory: inv,
-          liveStock: live,
-          distanceKm: distKm,
-        ),
-      );
-    }
-    entries.sort((a, b) => b.post.createdAt.compareTo(a.post.createdAt));
-    return entries;
+    return FeedEntryBuilder.buildCategoryFeed(
+      category: category,
+      subCategory: subCategory,
+      farmerLat: farmerLat,
+      farmerLng: farmerLng,
+      posts: _posts,
+      inventory: _inventory.values,
+      getShop: (id) => _shops[id],
+      getProduct: (id) => _products[id],
+      findInventory: _findInventory,
+      getLiveStock: getLiveStock,
+    );
   }
 
   @override
@@ -579,6 +527,10 @@ class MockBackendStore extends KrishistockRepository {
               ? 'Quality agro input stocked at verified dealer.'
               : description.trim(),
           usageTip: 'Follow label dosage and crop advisor recommendations.',
+          imageAssetTag: ProductMediaHelper.assetForCategoryAndSub(
+            category,
+            subCategory,
+          ),
         );
 
     _products[product.id] = product;

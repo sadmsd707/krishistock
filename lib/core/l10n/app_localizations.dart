@@ -122,7 +122,6 @@ class AppLocalizations {
     'जरूरत के हिसाब से खोजें (जैसे यूरिया, कॉन्फिडोर)',
     'गरजेनुसार शोधा (उदा. युरिया, कॉन्फिडोर)',
   );
-  String get reels => _tr('Reels', 'रील्स', 'रील्स');
   String get myHolds => _tr('My Holds', 'मेरी बुकिंग', 'माझी बुकिंग');
   String get profile => _tr('Profile', 'प्रोफ़ाइल', 'प्रोफाइल');
 
@@ -172,6 +171,8 @@ class AppLocalizations {
         return _tr('Selective', 'चयनात्मक', 'निवडक');
       case 'Broadleaf':
         return _tr('Broadleaf', 'चौड़ी पत्ती', 'रुंद पानांचे तण');
+      case 'Other':
+        return _tr('Other', 'अन्य', 'इतर');
       default:
         return key;
     }
@@ -295,10 +296,7 @@ class AppLocalizations {
     'दुकानदाराला SMS आणि सूचना पाठवली आहे!',
   );
 
-  // Reels
   String get viewShop => _tr('View shop', 'दुकान देखें', 'दुकान पहा');
-  String get like => _tr('Like', 'पसंद', 'आवडले');
-  String get share => _tr('Share', 'शेयर', 'शेअर');
 
   // My Holds
   String get activeHolds => _tr('Active', 'सक्रिय', 'सक्रिय');
@@ -333,7 +331,7 @@ class AppLocalizations {
 
   String get scanBarcode => _tr('Scan Barcode', 'बारकोड स्कैन', 'बारकोड स्कॅन');
   String get addProduct => _tr('Add Product', 'नया उत्पाद जोड़ें', 'नवीन उत्पादन जोडा');
-  String get postOfferOrReel => _tr('Post Offer / Reel', 'ऑफर / रील डालें', 'ऑफर / रील टाका');
+  String get postOffer => _tr('Post Offer', 'ऑफर पोस्ट करें', 'ऑफर पोस्ट करा');
   String get editPrice => _tr('Edit Price', 'दाम बदलें', 'दर बदला');
   String get handedOver => _tr('Handed Over', 'ग्राहक को दिया', 'ग्राहकास दिले');
   String get verifyCodeToHandover => _tr(

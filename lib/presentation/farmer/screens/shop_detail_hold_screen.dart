@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/utils/distance_utils.dart';
+import '../../../core/utils/product_media_helper.dart';
 import '../../../core/utils/time_utils.dart';
 import '../../../core/widgets/agro_product_art.dart';
 import '../../../core/widgets/quantity_stepper.dart';
@@ -372,6 +373,10 @@ class _ShopDetailHoldScreenState extends ConsumerState<ShopDetailHoldScreen> {
                           category: selectedOffer.product.category,
                           brand: selectedOffer.product.brand,
                           packSize: selectedOffer.product.packSize,
+                          imageAsset: ProductMediaHelper.assetForProduct(
+                            selectedOffer.product,
+                          ),
+                          subCategory: selectedOffer.product.subCategory,
                           compact: true,
                         ),
                         const SizedBox(width: 12),

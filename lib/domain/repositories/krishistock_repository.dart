@@ -128,11 +128,6 @@ abstract class KrishistockRepository extends ChangeNotifier {
     required double farmerLng,
   });
 
-  List<FeedEntry> getAllReels({
-    required double farmerLat,
-    required double farmerLng,
-  });
-
   List<Product> searchProducts(String query);
 
   int getLiveStock(String shopId, String productId);

@@ -140,12 +140,25 @@ void main() {
         await tester.tap(browseBtn);
         await tester.pumpAndSettle();
 
-        // Exact 5 Farmer tabs
+        // Exact 5 Farmer tabs, no Reels option in top bar
         expect(find.text('Seeds'), findsOneWidget);
         expect(find.text('Fertilizers'), findsOneWidget);
         expect(find.text('Pesticides'), findsOneWidget);
         expect(find.text('Herbicides'), findsOneWidget);
         expect(find.text('Nearby Shops'), findsOneWidget);
+        expect(find.byTooltip('Reels'), findsNothing);
+
+        // Seeds tab has product images, prices, and "Other" sub-category
+        expect(find.byType(Image), findsWidgets);
+        await tester.drag(
+          find.byType(ListView).first,
+          const Offset(-320, 0),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Other'));
+        await tester.pumpAndSettle();
+        expect(find.text('Pioneer P-3396 Hybrid Maize (5 kg)'), findsWidgets);
+        expect(find.text('₹1480 / bag'), findsWidgets);
 
         // Switch to Fertilizers tab and check Urea + Raut Agro Agency
         await tester.tap(find.text('Fertilizers'));
@@ -216,14 +229,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('Verified Shops Near You'), findsOneWidget);
 
-        // Open Reels from Top Bar and then navigate back
-        await tester.tap(find.byTooltip('Reels'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-        await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-        await tester.pumpAndSettle();
-
         // Open Profile -> switch to Marathi -> switch to Seller Mode
         await tester.tap(find.byTooltip('Profile'));
         await tester.pumpAndSettle();
@@ -243,6 +248,7 @@ void main() {
         expect(find.text('साठा'), findsOneWidget);
         expect(find.text('बुकिंग'), findsOneWidget);
         expect(find.text('पडताळणी'), findsOneWidget);
+        expect(find.text('ऑफर पोस्ट करा'), findsOneWidget);
 
         // Tap Reservations tab in Seller Mode
         await tester.tap(find.text('बुकिंग'));

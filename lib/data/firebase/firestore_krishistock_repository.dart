@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/code_generator.dart';
 import '../../core/utils/distance_utils.dart';
+import '../../core/utils/product_media_helper.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/entities/inventory_item.dart';
 import '../../domain/entities/product.dart';
@@ -19,6 +20,7 @@ import '../../domain/entities/reel_post.dart';
 import '../../domain/entities/reservation.dart';
 import '../../domain/entities/shop.dart';
 import '../../domain/repositories/krishistock_repository.dart';
+import '../feed_entry_builder.dart';
 import '../mock/mock_seed_data.dart';
 import 'firebase_repositories.dart';
 
@@ -438,66 +440,18 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
     required double farmerLat,
     required double farmerLng,
   }) {
-    final entries = <FeedEntry>[];
-    for (final post in _posts) {
-      if (post.category != category) continue;
-      if (subCategory != 'all' &&
-          post.subCategory.toLowerCase() != subCategory.toLowerCase()) {
-        continue;
-      }
-      final shop = _shops[post.shopId];
-      if (shop == null || !shop.verified) continue;
-      final product = _products[post.productId];
-      if (product == null) continue;
-      final inv = _findInventory(shop.id, product.id);
-      entries.add(
-        FeedEntry(
-          post: post,
-          shop: shop,
-          product: product,
-          inventory: inv,
-          liveStock: inv == null ? 0 : getLiveStock(shop.id, product.id),
-          distanceKm: DistanceUtils.calculateKm(
-            fromLat: farmerLat,
-            fromLng: farmerLng,
-            toLat: shop.latitude,
-            toLng: shop.longitude,
-          ),
-        ),
-      );
-    }
-    return entries;
-  }
-
-  @override
-  List<FeedEntry> getAllReels({
-    required double farmerLat,
-    required double farmerLng,
-  }) {
-    final entries = <FeedEntry>[];
-    for (final post in _posts) {
-      final shop = _shops[post.shopId];
-      if (shop == null || !shop.verified) continue;
-      final product = _products[post.productId];
-      if (product == null) continue;
-      final inv = _findInventory(shop.id, product.id);
-      entries.add(
-        FeedEntry(
-          post: post,
-          shop: shop,
-          product: product,
-          inventory: inv,
-          liveStock: inv == null ? 0 : getLiveStock(shop.id, product.id),
-          distanceKm: DistanceUtils.calculateKm(
-            fromLat: farmerLat,
-            fromLng: farmerLng,
-            toLat: shop.latitude,
-            toLng: shop.longitude,
-          ),
-        ),
-      );
-    }
-    return entries;
+    return FeedEntryBuilder.buildCategoryFeed(
+      category: category,
+      subCategory: subCategory,
+      farmerLat: farmerLat,
+      farmerLng: farmerLng,
+      posts: _posts,
+      inventory: _inventory.values,
+      getShop: (id) => _shops[id],
+      getProduct: (id) => _products[id],
+      findInventory: _findInventory,
+      getLiveStock: getLiveStock,
+    );
   }
 
   @override
@@ -743,6 +697,10 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
         ? _db.collection(FirestoreSchema.products).doc(existing.id)
         : _db.collection(FirestoreSchema.products).doc();
 
+    final resolvedImage = ProductMediaHelper.assetForCategoryAndSub(
+      category,
+      subCategory,
+    );
     final product =
         existing ??
         Product(
@@ -756,6 +714,7 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
           barcode: barcode.trim(),
           description: description.trim(),
           usageTip: 'Follow label dosage and crop advisor recommendations.',
+          imageAssetTag: resolvedImage,
         );
 
     if (existing == null) {
@@ -769,6 +728,7 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
         'barcode': product.barcode,
         'description': product.description,
         'usageTip': product.usageTip,
+        'imageAssetTag': product.imageAssetTag,
         'createdAt': FieldValue.serverTimestamp(),
       });
     }
@@ -945,19 +905,39 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
         'barcode': p.barcode,
         'description': p.description,
         'usageTip': p.usageTip,
+        'imageAssetTag': p.imageAssetTag,
         'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     }
 
     final starterPrices = <String, double>{
-      'prod_urea': 266,
-      'prod_dap': 1350,
-      'prod_confidor': 315,
+      // Seeds
       'prod_soybean_js335': 2450,
       'prod_cotton_bt': 864,
-      'prod_roundup': 410,
-      'prod_pursuit': 580,
+      'prod_wheat_lokwan': 1920,
+      'prod_onion_n53': 890,
+      'prod_tomato_abhinav': 540,
+      'prod_okra_radhika': 620,
+      'prod_maize_p3396': 1480,
+      'prod_tur_bsmr736': 760,
+      // Fertilizers
+      'prod_urea': 266,
+      'prod_dap': 1350,
+      'prod_npk_191919': 1410,
+      'prod_organic_prom': 610,
+      'prod_zinc': 335,
+      // Pesticides
+      'prod_confidor': 315,
       'prod_amistar': 685,
+      'prod_neem_oil': 430,
+      'prod_gaucho': 485,
+      'prod_ulala': 510,
+      // Herbicides
+      'prod_stomp': 480,
+      'prod_pursuit': 580,
+      'prod_roundup': 410,
+      'prod_targa': 745,
+      'prod_24d': 240,
     };
 
     for (final entry in starterPrices.entries) {
@@ -973,20 +953,93 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
       }, SetOptions(merge: true));
     }
 
-    final postRef = _db.collection(FirestoreSchema.posts).doc('post_starter_$shopId');
-    batch.set(postRef, {
-      'shopId': shopId,
-      'productId': 'prod_urea',
-      'category': ProductCategory.fertilizer.firestoreValue,
-      'subCategory': 'Urea',
-      'type': FeedPostType.newArrival.firestoreValue,
-      'title': 'Fresh IFFCO Neem Urea Stock Available',
-      'caption': 'Live stock at Govt MRP ₹266/bag. Reserve online before visiting.',
-      'offerBadge': 'Live Stock',
-      'cropTag': 'All Crops',
-      'likes': 1,
-      'createdAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final starterPosts = <Map<String, dynamic>>[
+      {
+        'id': 'post_seed_soybean_$shopId',
+        'productId': 'prod_soybean_js335',
+        'category': ProductCategory.seed.firestoreValue,
+        'subCategory': 'Soybean',
+        'type': FeedPostType.offer.firestoreValue,
+        'title': 'JS-335 Soybean Certified Lot - ₹2,450/bag',
+        'caption': 'High germination 25 kg bag ready for pickup. Hold online before rush.',
+        'offerBadge': '88% Germination',
+        'cropTag': 'Soybean',
+      },
+      {
+        'id': 'post_seed_cotton_$shopId',
+        'productId': 'prod_cotton_bt',
+        'category': ProductCategory.seed.firestoreValue,
+        'subCategory': 'Cotton',
+        'type': FeedPostType.newArrival.firestoreValue,
+        'title': 'Ajeet-155 Bt Cotton Fresh Stock - ₹864',
+        'caption': 'Bollgard-II hybrid packets in live stock at verified rate.',
+        'offerBadge': 'Top Hybrid',
+        'cropTag': 'Cotton',
+      },
+      {
+        'id': 'post_seed_maize_$shopId',
+        'productId': 'prod_maize_p3396',
+        'category': ProductCategory.seed.firestoreValue,
+        'subCategory': 'Other',
+        'type': FeedPostType.offer.firestoreValue,
+        'title': 'Pioneer P-3396 Hybrid Maize - ₹1,480/bag',
+        'caption': '5 kg high-yielding maize hybrid available with live stock reservation.',
+        'offerBadge': '₹1,480 / bag',
+        'cropTag': 'Maize & Other',
+      },
+      {
+        'id': 'post_starter_$shopId',
+        'productId': 'prod_urea',
+        'category': ProductCategory.fertilizer.firestoreValue,
+        'subCategory': 'Urea',
+        'type': FeedPostType.newArrival.firestoreValue,
+        'title': 'Fresh IFFCO Neem Urea Stock Available',
+        'caption': 'Live stock at Govt MRP ₹266/bag. Reserve online before visiting.',
+        'offerBadge': 'Govt MRP ₹266',
+        'cropTag': 'All Crops',
+      },
+      {
+        'id': 'post_pest_confidor_$shopId',
+        'productId': 'prod_confidor',
+        'category': ProductCategory.pesticide.firestoreValue,
+        'subCategory': 'Insecticides',
+        'type': FeedPostType.offer.firestoreValue,
+        'title': 'Bayer Confidor 100 ml - ₹315/bottle',
+        'caption': 'Systemic protection against aphids, jassids, and whitefly.',
+        'offerBadge': 'QR Genuine',
+        'cropTag': 'Cotton & Chilli',
+      },
+      {
+        'id': 'post_herb_pursuit_$shopId',
+        'productId': 'prod_pursuit',
+        'category': ProductCategory.herbicide.firestoreValue,
+        'subCategory': 'Post-Emergent',
+        'type': FeedPostType.offer.firestoreValue,
+        'title': 'BASF Pursuit Herbicide - ₹580/bottle',
+        'caption': 'Clean soybean post-emergent weed control ready for hold.',
+        'offerBadge': 'Soybean Safe',
+        'cropTag': 'Soybean',
+      },
+    ];
+
+    for (final p in starterPosts) {
+      final postRef = _db
+          .collection(FirestoreSchema.posts)
+          .doc(p['id'] as String);
+      batch.set(postRef, {
+        'shopId': shopId,
+        'productId': p['productId'],
+        'category': p['category'],
+        'subCategory': p['subCategory'],
+        'type': p['type'],
+        'title': p['title'],
+        'caption': p['caption'],
+        'offerBadge': p['offerBadge'],
+        'cropTag': p['cropTag'],
+        'likes': 1,
+        'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    }
 
     await batch.commit();
   }
@@ -1039,17 +1092,23 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
 
   Product _productFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? const {};
+    final category = ProductCategory.fromString((d['category'] as String?) ?? '');
+    final subCategory = (d['subCategory'] as String?) ?? '';
+    final storedAsset = (d['imageAssetTag'] as String?) ?? '';
     return Product(
       id: doc.id,
       name: (d['name'] as String?) ?? '',
       brand: (d['brand'] as String?) ?? '',
-      category: ProductCategory.fromString((d['category'] as String?) ?? ''),
-      subCategory: (d['subCategory'] as String?) ?? '',
+      category: category,
+      subCategory: subCategory,
       packSize: (d['packSize'] as String?) ?? '',
       unit: (d['unit'] as String?) ?? 'bag',
       barcode: (d['barcode'] as String?) ?? '',
       description: (d['description'] as String?) ?? '',
       usageTip: (d['usageTip'] as String?) ?? '',
+      imageAssetTag: storedAsset.isNotEmpty
+          ? storedAsset
+          : ProductMediaHelper.assetForCategoryAndSub(category, subCategory),
     );
   }
 

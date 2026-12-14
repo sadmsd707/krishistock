@@ -6,7 +6,9 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/utils/product_media_helper.dart';
 import '../../../core/utils/time_utils.dart';
+import '../../../core/widgets/agro_product_art.dart';
 import '../../../core/widgets/quantity_stepper.dart';
 import '../../../domain/repositories/krishistock_repository.dart';
 import '../../providers/app_providers.dart';
@@ -44,7 +46,7 @@ class SellerStockDashboardScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
       children: [
-        // Quick Seller Action Toolbar: Barcode Scanner, Add Product, Post Offer / Reel
+        // Quick Seller Action Toolbar: Barcode Scanner, Add Product, Post Offer
         Row(
           children: [
             Expanded(
@@ -61,10 +63,10 @@ class SellerStockDashboardScreen extends ConsumerWidget {
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton.icon(
-                onPressed: () => _openPostOfferOrReelSheet(context, ref, items),
-                icon: const Icon(Icons.video_call_rounded, size: 21),
+                onPressed: () => _openPostOfferSheet(context, ref, items),
+                icon: const Icon(Icons.campaign_outlined, size: 21),
                 label: Text(
-                  l10n.postOfferOrReel,
+                  l10n.postOffer,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -110,7 +112,7 @@ class SellerStockDashboardScreen extends ConsumerWidget {
                     }
                   },
                   icon: const Icon(Icons.auto_awesome_rounded),
-                  label: const Text('Load Starter Agro Catalog (20 Products)'),
+                  label: const Text('Load Starter Agro Catalog (23 Products)'),
                 ),
               ],
             ),
@@ -182,6 +184,18 @@ class SellerStockDashboardScreen extends ConsumerWidget {
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  AgroProductArt(
+                                    category: offer.product.category,
+                                    brand: offer.product.brand,
+                                    packSize: offer.product.packSize,
+                                    imageAsset:
+                                        ProductMediaHelper.assetForProduct(
+                                      offer.product,
+                                    ),
+                                    subCategory: offer.product.subCategory,
+                                    compact: true,
+                                  ),
+                                  const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
@@ -409,7 +423,7 @@ class SellerStockDashboardScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _openPostOfferOrReelSheet(
+  Future<void> _openPostOfferSheet(
     BuildContext context,
     WidgetRef ref,
     List<ProductShopOffer> items,
@@ -417,7 +431,7 @@ class SellerStockDashboardScreen extends ConsumerWidget {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _PostOfferReelSheet(shopId: shopId, items: items),
+      builder: (_) => _PostOfferSheet(shopId: shopId, items: items),
     );
   }
 }
@@ -837,18 +851,17 @@ class _AddProductSheetState extends ConsumerState<_AddProductSheet> {
   }
 }
 
-class _PostOfferReelSheet extends ConsumerStatefulWidget {
-  const _PostOfferReelSheet({required this.shopId, required this.items});
+class _PostOfferSheet extends ConsumerStatefulWidget {
+  const _PostOfferSheet({required this.shopId, required this.items});
 
   final String shopId;
   final List<ProductShopOffer> items;
 
   @override
-  ConsumerState<_PostOfferReelSheet> createState() =>
-      _PostOfferReelSheetState();
+  ConsumerState<_PostOfferSheet> createState() => _PostOfferSheetState();
 }
 
-class _PostOfferReelSheetState extends ConsumerState<_PostOfferReelSheet> {
+class _PostOfferSheetState extends ConsumerState<_PostOfferSheet> {
   final _titleCtrl = TextEditingController();
   final _captionCtrl = TextEditingController();
   final _badgeCtrl = TextEditingController(text: 'Today Offer');
@@ -902,7 +915,7 @@ class _PostOfferReelSheetState extends ConsumerState<_PostOfferReelSheet> {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Published to Farmer Feed & Reels!'),
+          content: Text('Published to Farmer Feed!'),
         ),
       );
     }
@@ -925,7 +938,7 @@ class _PostOfferReelSheetState extends ConsumerState<_PostOfferReelSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                l10n.postOfferOrReel,
+                l10n.postOffer,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
@@ -960,10 +973,6 @@ class _PostOfferReelSheetState extends ConsumerState<_PostOfferReelSheet> {
                     value: FeedPostType.farmingTip,
                     child: Text(l10n.farmingTip),
                   ),
-                  DropdownMenuItem(
-                    value: FeedPostType.reel,
-                    child: Text(l10n.reels),
-                  ),
                 ],
                 onChanged: (v) {
                   if (v != null) setState(() => _type = v);
@@ -995,13 +1004,13 @@ class _PostOfferReelSheetState extends ConsumerState<_PostOfferReelSheet> {
                 onPressed: _pickMedia,
                 icon: const Icon(Icons.photo_library_outlined),
                 label: Text(
-                  _pickedMediaName ?? 'Attach Photo / Video Media',
+                  _pickedMediaName ?? 'Attach Product / Offer Photo',
                 ),
               ),
               const SizedBox(height: 14),
               FilledButton(
                 onPressed: _publish,
-                child: Text(l10n.postOfferOrReel),
+                child: Text(l10n.postOffer),
               ),
             ],
           ),

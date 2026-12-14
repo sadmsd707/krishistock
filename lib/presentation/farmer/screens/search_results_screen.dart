@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/utils/product_media_helper.dart';
 import '../../../core/widgets/agro_product_art.dart';
 import '../../providers/app_providers.dart';
 import 'product_shops_screen.dart';
@@ -130,6 +131,8 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                       category: product.category,
                       brand: product.brand,
                       packSize: product.packSize,
+                      imageAsset: ProductMediaHelper.assetForProduct(product),
+                      subCategory: product.subCategory,
                       compact: true,
                     ),
                     title: Text(

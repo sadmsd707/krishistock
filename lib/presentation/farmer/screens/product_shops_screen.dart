@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/utils/distance_utils.dart';
+import '../../../core/utils/product_media_helper.dart';
 import '../../../core/utils/time_utils.dart';
 import '../../../core/widgets/agro_product_art.dart';
 import '../../../core/widgets/stock_status_chip.dart';
@@ -75,6 +76,8 @@ class _ProductShopsScreenState extends ConsumerState<ProductShopsScreen> {
                     category: product.category,
                     brand: product.brand,
                     packSize: product.packSize,
+                    imageAsset: ProductMediaHelper.assetForProduct(product),
+                    subCategory: product.subCategory,
                     compact: true,
                   ),
                   const SizedBox(width: 14),

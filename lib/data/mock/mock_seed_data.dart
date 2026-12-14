@@ -1,4 +1,5 @@
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/product_media_helper.dart';
 import '../../domain/entities/inventory_item.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/reel_post.dart';
@@ -131,6 +132,7 @@ class MockSeedData {
       barcode: '8901234560101',
       description: 'High germination certified soybean seeds tolerant to collar rot.',
       usageTip: 'Treat with Rhizobium + PSB culture before sowing at 30 kg/acre.',
+      imageAssetTag: ProductMediaHelper.seedSoybean,
     ),
     Product(
       id: 'prod_cotton_bt',
@@ -143,6 +145,7 @@ class MockSeedData {
       barcode: '8901234560102',
       description: 'Bollgard-II hybrid cotton packet for irrigated & rainfed black soil.',
       usageTip: 'Keep 4x2 ft spacing; apply starter DAP at sowing.',
+      imageAssetTag: ProductMediaHelper.seedCotton,
     ),
     Product(
       id: 'prod_wheat_lokwan',
@@ -155,6 +158,7 @@ class MockSeedData {
       barcode: '8901234560103',
       description: 'Bold golden grain rabi wheat variety with strong lodging resistance.',
       usageTip: 'Sow in November at 40 kg/acre with 20 cm row spacing.',
+      imageAssetTag: ProductMediaHelper.seedWheat,
     ),
     Product(
       id: 'prod_onion_n53',
@@ -167,6 +171,7 @@ class MockSeedData {
       barcode: '8901234560104',
       description: 'True-to-type kharif & rangda red onion seeds with uniform bulb size.',
       usageTip: 'Prepare raised nursery beds and treat with Carbendazim.',
+      imageAssetTag: ProductMediaHelper.seedOnion,
     ),
     Product(
       id: 'prod_tomato_abhinav',
@@ -179,6 +184,46 @@ class MockSeedData {
       barcode: '8901234560105',
       description: 'Firm transportable tomato hybrid with high TYLCV tolerance.',
       usageTip: 'Transplant 25-day seedlings at 4x1.5 ft with drip mulching.',
+      imageAssetTag: ProductMediaHelper.seedTomato,
+    ),
+    Product(
+      id: 'prod_okra_radhika',
+      name: 'Radhika Hybrid Bhindi Seeds',
+      brand: 'Mahyco',
+      category: ProductCategory.seed,
+      subCategory: 'Vegetables',
+      packSize: '250 g',
+      unit: 'packet',
+      barcode: '8901234560106',
+      description: 'Dark-green tender okra pods with high YVMV virus resistance.',
+      usageTip: 'Soak seeds overnight before dibbling at 45x15 cm spacing.',
+      imageAssetTag: ProductMediaHelper.seedTomato,
+    ),
+    Product(
+      id: 'prod_maize_p3396',
+      name: 'Pioneer P-3396 Hybrid Maize',
+      brand: 'Pioneer',
+      category: ProductCategory.seed,
+      subCategory: 'Other',
+      packSize: '5 kg',
+      unit: 'bag',
+      barcode: '8901234560107',
+      description: 'High-yielding bold yellow maize hybrid for kharif & rabi seasons.',
+      usageTip: 'Maintain 60x20 cm spacing with 15 kg/acre DAP starter dose.',
+      imageAssetTag: ProductMediaHelper.seedMaize,
+    ),
+    Product(
+      id: 'prod_tur_bsmr736',
+      name: 'BSMR-736 Red Tur Seeds',
+      brand: 'Mahabeej',
+      category: ProductCategory.seed,
+      subCategory: 'Other',
+      packSize: '5 kg',
+      unit: 'packet',
+      barcode: '8901234560108',
+      description: 'Wilt & sterility mosaic resistant red gram variety for intercropping.',
+      usageTip: 'Ideal for intercropping with Soybean at 4:2 row ratio.',
+      imageAssetTag: ProductMediaHelper.seedSoybean,
     ),
 
     // FERTILIZERS
@@ -193,6 +238,7 @@ class MockSeedData {
       barcode: '8901234560011',
       description: '46% Nitrogen neem-coated slow-release granular urea bag.',
       usageTip: 'Apply in split doses after light irrigation for max nitrogen uptake.',
+      imageAssetTag: ProductMediaHelper.fertilizerBag,
     ),
     Product(
       id: 'prod_dap',
@@ -205,6 +251,7 @@ class MockSeedData {
       barcode: '8901234560012',
       description: '18% Nitrogen & 46% Phosphorus basal dose for strong root growth.',
       usageTip: 'Mix in soil 3-4 cm deep at sowing; avoid direct seed contact.',
+      imageAssetTag: ProductMediaHelper.fertilizerBag,
     ),
     Product(
       id: 'prod_npk_191919',
@@ -217,6 +264,7 @@ class MockSeedData {
       barcode: '8901234560013',
       description: '100% water soluble balanced NPK for drip fertigation & foliar spray.',
       usageTip: 'Use 5 g/litre foliar spray or 3 kg/acre through drip during vegetative stage.',
+      imageAssetTag: ProductMediaHelper.fertilizerBag,
     ),
     Product(
       id: 'prod_organic_prom',
@@ -229,6 +277,7 @@ class MockSeedData {
       barcode: '8901234560014',
       description: 'Phosphate-rich organic manure that improves soil carbon & microbial life.',
       usageTip: 'Broadcast 2 bags/acre during final land preparation.',
+      imageAssetTag: ProductMediaHelper.fertilizerBag,
     ),
     Product(
       id: 'prod_zinc',
@@ -241,6 +290,7 @@ class MockSeedData {
       barcode: '8901234560015',
       description: 'Quickly corrects zinc deficiency and yellowing in young leaves.',
       usageTip: 'Mix 1 g/litre of water and spray evenly during cool morning hours.',
+      imageAssetTag: ProductMediaHelper.fertilizerBag,
     ),
 
     // PESTICIDES
@@ -255,6 +305,7 @@ class MockSeedData {
       barcode: '8901234560028',
       description: 'Imidacloprid 17.8% SL systemic insecticide for aphids, jassids, thrips.',
       usageTip: 'Mix 0.5 ml/litre of water; avoid spraying during peak bee activity.',
+      imageAssetTag: ProductMediaHelper.pesticideBottle,
     ),
     Product(
       id: 'prod_amistar',
@@ -267,6 +318,7 @@ class MockSeedData {
       barcode: '8901234560029',
       description: 'Broad-spectrum fungicide for blight, purple blotch, and powdery mildew.',
       usageTip: 'Spray 1 ml/litre prophylactically after heavy dew or rainfall.',
+      imageAssetTag: ProductMediaHelper.pesticideBottle,
     ),
     Product(
       id: 'prod_neem_oil',
@@ -279,6 +331,7 @@ class MockSeedData {
       barcode: '8901234560030',
       description: 'Organic azadirachtin bio-pesticide safe for beneficial pollinators.',
       usageTip: 'Use 3 ml/litre at early pest appearance.',
+      imageAssetTag: ProductMediaHelper.pesticideBottle,
     ),
     Product(
       id: 'prod_gaucho',
@@ -291,6 +344,7 @@ class MockSeedData {
       barcode: '8901234560031',
       description: 'Protects germinating seedlings from early sucking pests for 25 days.',
       usageTip: 'Coat 5 ml per kg of seed gently and shade-dry before sowing.',
+      imageAssetTag: ProductMediaHelper.pesticideBottle,
     ),
     Product(
       id: 'prod_ulala',
@@ -303,6 +357,7 @@ class MockSeedData {
       barcode: '8901234560032',
       description: 'Flonicamid 50% WG selective control for whitefly & jassids in cotton/chilli.',
       usageTip: 'Dissolve 60-80 g in 150-200 L water per acre.',
+      imageAssetTag: ProductMediaHelper.pesticideBottle,
     ),
 
     // HERBICIDES
@@ -317,6 +372,7 @@ class MockSeedData {
       barcode: '8901234560041',
       description: 'Pre-emergence weedicide stopping grassy & broadleaf weeds for 35 days.',
       usageTip: 'Spray within 48 hours of sowing on moist soil.',
+      imageAssetTag: ProductMediaHelper.herbicideBottle,
     ),
     Product(
       id: 'prod_pursuit',
@@ -329,6 +385,7 @@ class MockSeedData {
       barcode: '8901234560042',
       description: 'Early post-emergence weed control specifically safe for soybean crop.',
       usageTip: 'Spray at 15-20 days after sowing when weeds are 2-3 leaf stage.',
+      imageAssetTag: ProductMediaHelper.herbicideBottle,
     ),
     Product(
       id: 'prod_roundup',
@@ -341,6 +398,7 @@ class MockSeedData {
       barcode: '8901234560043',
       description: 'Non-selective systemic herbicide for bunds and pre-sowing land clearing.',
       usageTip: 'Use clean water (8-10 ml/L) and spray only on green weeds away from crop.',
+      imageAssetTag: ProductMediaHelper.herbicideBottle,
     ),
     Product(
       id: 'prod_targa',
@@ -353,6 +411,7 @@ class MockSeedData {
       barcode: '8901234560044',
       description: 'Selective post-emergent grass killer for onion, soybean & cotton.',
       usageTip: 'Apply 2 ml/litre when grassy weeds are actively growing.',
+      imageAssetTag: ProductMediaHelper.herbicideBottle,
     ),
     Product(
       id: 'prod_24d',
@@ -365,6 +424,7 @@ class MockSeedData {
       barcode: '8901234560045',
       description: 'Controls tough broadleaf weeds in wheat, maize, and sugarcane.',
       usageTip: 'Avoid drift onto neighbouring cotton or vegetable plots.',
+      imageAssetTag: ProductMediaHelper.herbicideBottle,
     ),
   ];
 
@@ -394,6 +454,8 @@ class MockSeedData {
     add('inv_raut_roundup', 'shop_raut', 'prod_roundup', 22, 410, 12);
     add('inv_raut_targa', 'shop_raut', 'prod_targa', 12, 745, 55);
     add('inv_raut_stomp', 'shop_raut', 'prod_stomp', 9, 480, 48);
+    add('inv_raut_maize', 'shop_raut', 'prod_maize_p3396', 24, 1480, 10);
+    add('inv_raut_tur', 'shop_raut', 'prod_tur_bsmr736', 20, 760, 16);
 
     // Kisan Seva Krishi Kendra (1.1 km)
     add('inv_kisan_urea', 'shop_kisan', 'prod_urea', 18, 270, 9);
@@ -402,6 +464,8 @@ class MockSeedData {
     add('inv_kisan_zinc', 'shop_kisan', 'prod_zinc', 28, 335, 11);
     add('inv_kisan_cotton', 'shop_kisan', 'prod_cotton_bt', 45, 864, 6);
     add('inv_kisan_tomato', 'shop_kisan', 'prod_tomato_abhinav', 20, 540, 30);
+    add('inv_kisan_okra', 'shop_kisan', 'prod_okra_radhika', 30, 620, 14);
+    add('inv_kisan_maize', 'shop_kisan', 'prod_maize_p3396', 18, 1495, 22);
     add('inv_kisan_confidor', 'shop_kisan', 'prod_confidor', 16, 325, 15);
     add('inv_kisan_neem', 'shop_kisan', 'prod_neem_oil', 25, 430, 42);
     add('inv_kisan_pursuit', 'shop_kisan', 'prod_pursuit', 14, 580, 20);
@@ -424,6 +488,9 @@ class MockSeedData {
     add('inv_sahy_npk', 'shop_sahyadri', 'prod_npk_191919', 22, 1395, 33);
     add('inv_sahy_amistar', 'shop_sahyadri', 'prod_amistar', 8, 695, 60);
     add('inv_sahy_stomp', 'shop_sahyadri', 'prod_stomp', 17, 470, 12);
+    add('inv_sahy_tur', 'shop_sahyadri', 'prod_tur_bsmr736', 32, 745, 7);
+    add('inv_sahy_okra', 'shop_sahyadri', 'prod_okra_radhika', 25, 610, 15);
+    add('inv_sahy_maize', 'shop_sahyadri', 'prod_maize_p3396', 28, 1465, 11);
 
     // Greenfield Agro Mart (Niphad)
     add('inv_green_urea', 'shop_greenfield', 'prod_urea', 80, 266, 17);
@@ -695,6 +762,48 @@ class MockSeedData {
       videoScriptSteps: const [
         'Staking & drip irrigation doubles marketable grade-A fruits',
       ],
+    ),
+    ReelPost(
+      id: 'post_maize_seed',
+      shopId: 'shop_raut',
+      productId: 'prod_maize_p3396',
+      category: ProductCategory.seed,
+      subCategory: 'Other',
+      type: FeedPostType.offer,
+      title: 'Pioneer P-3396 Hybrid Maize - ₹1,480',
+      caption: 'Heavy golden cobs & strong standability. 24 bags ready for pickup.',
+      offerBadge: '₹1,480 / bag',
+      cropTag: 'Maize & Fodder',
+      createdAt: now.subtract(const Duration(minutes: 22)),
+      likes: 61,
+    ),
+    ReelPost(
+      id: 'post_tur_seed',
+      shopId: 'shop_sahyadri',
+      productId: 'prod_tur_bsmr736',
+      category: ProductCategory.seed,
+      subCategory: 'Other',
+      type: FeedPostType.newArrival,
+      title: 'BSMR-736 Red Tur Certified Seed',
+      caption: 'Wilt-resistant high branching variety at ₹745 per 5 kg packet.',
+      offerBadge: 'Wilt Resistant',
+      cropTag: 'Tur / Pulses',
+      createdAt: now.subtract(const Duration(hours: 1)),
+      likes: 39,
+    ),
+    ReelPost(
+      id: 'post_okra_seed',
+      shopId: 'shop_kisan',
+      productId: 'prod_okra_radhika',
+      category: ProductCategory.seed,
+      subCategory: 'Vegetables',
+      type: FeedPostType.offer,
+      title: 'Mahyco Radhika Bhindi Fresh Lot',
+      caption: '30 packets at ₹620/packet. Tender dark green pods & early picking.',
+      offerBadge: '₹620 / packet',
+      cropTag: 'Vegetables',
+      createdAt: now.subtract(const Duration(hours: 3)),
+      likes: 47,
     ),
 
     // PESTICIDES FEED

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/utils/distance_utils.dart';
+import '../../../core/utils/product_media_helper.dart';
 import '../../../core/utils/time_utils.dart';
 import '../../../core/widgets/agro_product_art.dart';
 import '../../../core/widgets/stock_status_chip.dart';
@@ -31,8 +32,6 @@ class FeedPostCard extends StatelessWidget {
         return l10n.newArrival;
       case FeedPostType.farmingTip:
         return l10n.farmingTip;
-      case FeedPostType.reel:
-        return l10n.reels;
     }
   }
 
@@ -143,10 +142,13 @@ class FeedPostCard extends StatelessWidget {
                 category: product.category,
                 brand: product.brand,
                 packSize: product.packSize,
+                imageAsset: ProductMediaHelper.assetForProduct(product),
+                subCategory: product.subCategory,
+                localMediaPath: post.localMediaPath,
                 badgeText: post.offerBadge.isNotEmpty
                     ? post.offerBadge
                     : _postTypeLabel(l10n, post.type),
-                height: 170,
+                height: 184,
               ),
             ),
           ),

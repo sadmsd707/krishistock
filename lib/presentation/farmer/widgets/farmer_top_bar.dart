@@ -6,7 +6,6 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../providers/app_providers.dart';
 import '../screens/farmer_profile_screen.dart';
 import '../screens/my_holds_screen.dart';
-import '../screens/reels_screen.dart';
 import '../screens/search_results_screen.dart';
 import 'location_picker_sheet.dart';
 
@@ -44,7 +43,7 @@ class FarmerTopBar extends ConsumerWidget implements PreferredSizeWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Row 1: Left = Location + Change, Right = Reels, My Holds, Profile
+            // Row 1: Left = Location + Change, Right = My Holds, Profile
             Row(
               children: [
                 Expanded(
@@ -110,18 +109,6 @@ class FarmerTopBar extends ConsumerWidget implements PreferredSizeWidget {
                     ),
                   ),
                 ),
-
-                // Reels Icon
-                _TopActionIcon(
-                  tooltip: l10n.reels,
-                  icon: Icons.play_circle_outline_rounded,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const ReelsScreen()),
-                    );
-                  },
-                ),
-                const SizedBox(width: 4),
 
                 // My Holds Icon (bookmark/clock + amber badge if active holds > 0)
                 Stack(

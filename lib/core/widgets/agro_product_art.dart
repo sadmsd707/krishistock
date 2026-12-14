@@ -1,14 +1,23 @@
-import 'package:flutter/material.dart';
-import '../constants/app_constants.dart';
+import 'dart:io';
 
-/// Rich, reliable product visual card artwork using pure leaf-green,
-/// light-green, cream, and warm-amber styling (zero blue/purple, zero broken URLs).
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../constants/app_constants.dart';
+import '../utils/product_media_helper.dart';
+
+/// Displays real studio product imagery (with crisp local asset & optional
+/// dealer photo support) using pure leaf-green, cream, and warm-amber styling
+/// and a safe vector fallback.
 class AgroProductArt extends StatelessWidget {
   const AgroProductArt({
     super.key,
     required this.category,
     required this.brand,
     required this.packSize,
+    this.imageAsset,
+    this.subCategory = '',
+    this.localMediaPath,
     this.badgeText,
     this.height = 180,
     this.compact = false,
@@ -17,6 +26,9 @@ class AgroProductArt extends StatelessWidget {
   final ProductCategory category;
   final String brand;
   final String packSize;
+  final String? imageAsset;
+  final String subCategory;
+  final String? localMediaPath;
   final String? badgeText;
   final double height;
   final bool compact;
@@ -60,43 +72,105 @@ class AgroProductArt extends StatelessWidget {
     }
   }
 
+  Widget _buildPhotoOrFallback(Widget fallback) {
+    final media = localMediaPath?.trim() ?? '';
+    if (media.startsWith('http://') || media.startsWith('https://')) {
+      return Image.network(
+        media,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, __, ___) => _buildBundledAsset(fallback),
+      );
+    }
+    if (media.isNotEmpty && !media.startsWith('assets/') && !kIsWeb) {
+      final file = File(media);
+      if (file.existsSync()) {
+        return Image.file(
+          file,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          errorBuilder: (_, __, ___) => _buildBundledAsset(fallback),
+        );
+      }
+    }
+    return _buildBundledAsset(fallback);
+  }
+
+  Widget _buildBundledAsset(Widget fallback) {
+    final resolvedAsset = (imageAsset != null && imageAsset!.startsWith('assets/'))
+        ? imageAsset!
+        : ProductMediaHelper.assetForCategoryAndSub(category, subCategory);
+
+    return Image.asset(
+      resolvedAsset,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (_, __, ___) => fallback,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (compact) {
+      final fallback = Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(_categoryIcon, size: 30, color: _bagColor),
+        ],
+      );
       return Container(
-        width: 64,
-        height: 64,
+        width: 68,
+        height: 68,
         decoration: BoxDecoration(
           color: _accentBg,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppColors.divider),
         ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Icon(_categoryIcon, size: 30, color: _bagColor),
-            Positioned(
-              bottom: 4,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: AppColors.cardBg,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  packSize,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    color: _bagColor,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(13),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _buildPhotoOrFallback(fallback),
+              Positioned(
+                left: 3,
+                right: 3,
+                bottom: 3,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardBg.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    packSize,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: _bagColor,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
+
+    final vectorFallback = _VectorFallbackArt(
+      accentBg: _accentBg,
+      bagColor: _bagColor,
+      categoryIcon: _categoryIcon,
+      brand: brand,
+      packSize: packSize,
+    );
 
     return Container(
       height: height,
@@ -106,147 +180,140 @@ class AgroProductArt extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.divider),
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -18,
-            bottom: -18,
-            child: Icon(
-              _categoryIcon,
-              size: 130,
-              color: _bagColor.withValues(alpha: 0.08),
-            ),
-          ),
-          Positioned(
-            left: -14,
-            top: -14,
-            child: Container(
-              width: 78,
-              height: 78,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.amber.withValues(alpha: 0.14),
-              ),
-            ),
-          ),
-          Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 92,
-                  height: 112,
-                  decoration: BoxDecoration(
-                    color: AppColors.cardBg,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: _bagColor.withValues(alpha: 0.35), width: 2),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: AppColors.warmShadow,
-                        blurRadius: 12,
-                        offset: Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: _accentBg,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(_categoryIcon, size: 32, color: _bagColor),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: _bagColor,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          packSize,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 18),
-                Flexible(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.cardBg,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.divider),
-                        ),
-                        child: Text(
-                          brand.toUpperCase(),
-                          style: TextStyle(
-                            color: _bagColor,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.7,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        packSize,
-                        style: const TextStyle(
-                          color: AppColors.charcoal,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Sealed Agro Pack',
-                        style: TextStyle(
-                          color: AppColors.mutedText,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (badgeText != null && badgeText!.isNotEmpty)
-            Positioned(
-              top: 12,
-              left: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _buildPhotoOrFallback(vectorFallback),
+            Positioned.fill(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AppColors.amber,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  badgeText!,
-                  style: const TextStyle(
-                    color: AppColors.charcoal,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      AppColors.charcoal.withValues(alpha: 0.05),
+                      AppColors.charcoal.withValues(alpha: 0.45),
+                    ],
                   ),
                 ),
               ),
             ),
-        ],
+            if (badgeText != null && badgeText!.isNotEmpty)
+              Positioned(
+                top: 10,
+                left: 10,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.amber,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    badgeText!,
+                    style: const TextStyle(
+                      color: AppColors.charcoal,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 10,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardBg.withValues(alpha: 0.94),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      brand.toUpperCase(),
+                      style: TextStyle(
+                        color: _bagColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryGreen,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      packSize,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _VectorFallbackArt extends StatelessWidget {
+  const _VectorFallbackArt({
+    required this.accentBg,
+    required this.bagColor,
+    required this.categoryIcon,
+    required this.brand,
+    required this.packSize,
+  });
+
+  final Color accentBg;
+  final Color bagColor;
+  final IconData categoryIcon;
+  final String brand;
+  final String packSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned(
+          right: -18,
+          bottom: -18,
+          child: Icon(
+            categoryIcon,
+            size: 130,
+            color: bagColor.withValues(alpha: 0.08),
+          ),
+        ),
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.cardBg,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: bagColor.withValues(alpha: 0.3), width: 2),
+                ),
+                child: Icon(categoryIcon, size: 36, color: bagColor),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

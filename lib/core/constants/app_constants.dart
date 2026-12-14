@@ -29,9 +29,6 @@ class AppColors {
   static const Color errorRed = Color(0xFFD32F2F);
   static const Color errorBg = Color(0xFFFDECEC);
 
-  // Deep forest charcoal used only as canvas backdrop for full-screen vertical Reels.
-  static const Color reelBackdrop = Color(0xFF1A211A);
-
   static const Color warmShadow = Color(0x142B2B2B);
 }
 
@@ -74,8 +71,7 @@ enum ReservationStatus {
 enum FeedPostType {
   offer('offer'),
   newArrival('new_arrival'),
-  farmingTip('farming_tip'),
-  reel('reel');
+  farmingTip('farming_tip');
 
   const FeedPostType(this.firestoreValue);
   final String firestoreValue;
@@ -103,6 +99,7 @@ class AppConstants {
       'Wheat',
       'Onion',
       'Vegetables',
+      'Other',
     ],
     ProductCategory.fertilizer: [
       'all',
@@ -111,6 +108,7 @@ class AppConstants {
       'NPK',
       'Organic',
       'Micronutrients',
+      'Other',
     ],
     ProductCategory.pesticide: [
       'all',
@@ -119,6 +117,7 @@ class AppConstants {
       'Bio-Control',
       'Seed Treat',
       'Sucking Pest',
+      'Other',
     ],
     ProductCategory.herbicide: [
       'all',
@@ -127,6 +126,7 @@ class AppConstants {
       'Glyphosate',
       'Selective',
       'Broadleaf',
+      'Other',
     ],
   };
 

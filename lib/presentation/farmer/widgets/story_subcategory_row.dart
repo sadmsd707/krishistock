@@ -59,6 +59,8 @@ class StorySubcategoryRow extends StatelessWidget {
         return Icons.filter_center_focus_rounded;
       case 'Broadleaf':
         return Icons.eco_outlined;
+      case 'Other':
+        return Icons.category_rounded;
       default:
         return Icons.yard_rounded;
     }

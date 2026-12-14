@@ -1,6 +1,6 @@
 # Krishistock
 
-**Krishistock** (`com.krishistock.krishistock`) is a dual-mode Flutter mobile and web application (**Farmer Mode** + **Seller / Shopkeeper Mode**) built for **Shivshambhu Enterprises**. It connects farmers with nearby verified agricultural input dealers so farmers can compare live stock and prices across seeds, fertilizers, pesticides, and herbicides, watch crop/product reels, and reserve bags atomically before visiting the store.
+**Krishistock** (`com.krishistock.krishistock`) is a dual-mode Flutter mobile and web application (**Farmer Mode** + **Seller / Shopkeeper Mode**) built for **Shivshambhu Enterprises**. It connects farmers with nearby verified agricultural input dealers so farmers can compare live stock, product photos, and prices across seeds, fertilizers, pesticides, and herbicides, and reserve bags atomically before visiting the store.
 
 > **Copyright © 2026 Shivshambhu Enterprises. All Rights Reserved.**  
 > Proprietary software. See [`LICENSE`](LICENSE) for full ownership and licensing terms.
@@ -39,12 +39,12 @@
    - 10-digit mobile OTP login (supports Firebase Phone Auth SMS OTP and optional carrier-verified FPNV) plus **Browse without login** (authentication enforced only when reserving).
    - GPS auto-detection (`geolocator`) with manual village/location selector ([`LocationPickerSheet`](lib/presentation/farmer/widgets/location_picker_sheet.dart)).
 2. **5-Tab Bottom Navigation**: `Seeds` | `Fertilizers` | `Pesticides` | `Herbicides` | `Nearby Shops`.
-3. **Top App Bar** ([`FarmerTopBar`](lib/presentation/farmer/widgets/farmer_top_bar.dart)): Current location + change button, `"Search by need"` query bar (`Urea`, `Confidor`, etc.), and quick actions for **Reels**, **My Holds**, and **Profile**.
-4. **Category Feeds** ([`CategoryFeedTab`](lib/presentation/farmer/tabs/category_feed_tab.dart)): Circular story-style sub-categories (`Urea`, `DAP`, `NPK`, `Organic`, `Micronutrients`, etc.) above an Instagram-style feed of dealer offers, new arrivals, and crop tips with green `Verified Dealer` badge, live price, distance, and amber `Reserve` CTA.
+3. **Top App Bar** ([`FarmerTopBar`](lib/presentation/farmer/widgets/farmer_top_bar.dart)): Current location + change button, `"Search by need"` query bar (`Urea`, `Confidor`, etc.), and quick actions for **My Holds** and **Profile**.
+4. **Category Feeds** ([`CategoryFeedTab`](lib/presentation/farmer/tabs/category_feed_tab.dart)): Circular story-style sub-categories (including `Soybean`, `Cotton`, `Wheat`, `Onion`, `Vegetables`, and `Other` in Seeds, plus `Other` across all categories) above an Instagram-style feed of dealer offers, live priced inventory cards, studio product images, and crop tips with green `Verified Dealer` badge, live price, distance, and amber `Reserve` CTA.
 5. **Nearby Shops** ([`NearbyShopsTab`](lib/presentation/farmer/tabs/nearby_shops_tab.dart)): Interactive map overview and distance-sorted list of verified shops with open/closed timings.
 6. **Product & Shops Comparison** ([`ProductShopsScreen`](lib/presentation/farmer/screens/product_shops_screen.dart)): Compare verified dealers stocking a product with `Nearest`, `Lowest Price`, and `In-Stock Only` filters, `License Verified` badge, live stock count, and `"Updated X min ago"` timestamp.
 7. **Shop Detail & Atomic Stock Hold** ([`ShopDetailHoldScreen`](lib/presentation/farmer/screens/shop_detail_hold_screen.dart)): Shop owner, fertilizer license number, timings, **Google Maps Directions** link (`url_launcher`), quantity stepper capped at live available stock, and instant 4-digit booking code with a live 3-hour countdown (`HOLD_DURATION_MINUTES=180`).
-8. **Reels, My Holds & Profile**: Full-screen swipeable Reels with Like, Share, and `View shop` ([`ReelsScreen`](lib/presentation/farmer/screens/reels_screen.dart)); active/completed/expired/cancelled hold tracking with cancel action ([`MyHoldsScreen`](lib/presentation/farmer/screens/my_holds_screen.dart)); and profile/language/mode switcher ([`FarmerProfileScreen`](lib/presentation/farmer/screens/farmer_profile_screen.dart)).
+8. **My Holds & Profile**: Active/completed/expired/cancelled hold tracking with cancel action ([`MyHoldsScreen`](lib/presentation/farmer/screens/my_holds_screen.dart)); and profile/language/mode switcher ([`FarmerProfileScreen`](lib/presentation/farmer/screens/farmer_profile_screen.dart)).
 
 ### Seller (Shopkeeper) App
 1. **3-Tab Bottom Navigation**: `Stock` | `Reservations` | `Verification`.
@@ -53,7 +53,7 @@
    - Products grouped across `Seeds`, `Fertilizers`, `Pesticides`, and `Herbicides` with quick `[-]` / `[+]` stock steppers and inline price editing.
    - Automatic `"Updated X min ago"` refresh on every change.
    - **Barcode Scanner** (`mobile_scanner`) to add incoming shipment boxes straight to stock.
-   - **Add Product**, **Post Offer / Reel** media composer, and 1-tap **Load Starter Agro Catalog (20 Products)** for onboarding live Firestore shops.
+   - **Add Product**, **Post Offer** media composer, and 1-tap **Load Starter Agro Catalog (23 Products)** for onboarding live Firestore shops with full Seeds and agro pricing.
 4. **Reservations & Handover** ([`SellerReservationsScreen`](lib/presentation/seller/screens/seller_reservations_screen.dart)): Review incoming holds (customer name, quantity, 4-digit booking code, expiry countdown) and confirm **"Handed Over"** after code verification to permanently deduct bags from total stock.
 
 ---
@@ -80,9 +80,10 @@ Krushi/
 │   │   ├── utils/
 │   │   │   ├── code_generator.dart              # 4-digit booking code generator
 │   │   │   ├── distance_utils.dart              # Haversine distance calculator (km)
+│   │   │   ├── product_media_helper.dart        # Maps products/sub-categories to studio asset images
 │   │   │   └── time_utils.dart                  # Relative timestamps & hold countdown formatting
 │   │   └── widgets/
-│   │       ├── agro_product_art.dart            # Category vector artwork cards
+│   │       ├── agro_product_art.dart            # Studio product image & vector fallback cards
 │   │       ├── krishistock_logo.dart            # Custom Krishistock brand mark
 │   │       ├── quantity_stepper.dart            # Accessible [-] qty [+] control
 │   │       ├── stock_status_chip.dart           # In-stock / out-of-stock pill
@@ -92,8 +93,9 @@ Krushi/
 │   │   └── repositories/
 │   │       └── krishistock_repository.dart      # Repository contract
 │   ├── data/
+│   │   ├── feed_entry_builder.dart              # Shared category feed + live-stock card builder
 │   │   ├── mock/
-│   │   │   ├── mock_seed_data.dart              # Realistic starter agro shops, catalog & reels
+│   │   │   ├── mock_seed_data.dart              # Realistic starter agro shops, catalog & posts
 │   │   │   └── mock_backend_store.dart          # Reactive in-memory store for offline/demo mode
 │   │   └── firebase/
 │   │       ├── firebase_config.dart             # Firebase initialization with safe mock fallback
@@ -109,10 +111,12 @@ Krushi/
 │       │   ├── farmer_shell.dart                # 5-tab navigation shell
 │       │   ├── tabs/                            # CategoryFeedTab, NearbyShopsTab
 │       │   ├── widgets/                         # FarmerTopBar, FeedPostCard, StorySubcategoryRow, LocationPickerSheet
-│       │   └── screens/                         # ProductShops, ShopDetailHold, Reels, MyHolds, SearchResults, FarmerProfile
+│       │   └── screens/                         # ProductShops, ShopDetailHold, MyHolds, SearchResults, FarmerProfile
 │       └── seller/
 │           ├── seller_shell.dart                # 3-tab navigation shell
 │           └── screens/                         # SellerStockDashboard, SellerReservations, SellerVerification
+├── assets/
+│   └── images/products/                         # Studio product imagery for Seeds, Fertilizers, Pesticides, Herbicides
 ├── android/
 │   ├── app/
 │   │   ├── build.gradle.kts                     # package com.krishistock.krishistock, compileSdk 36, minSdk 24, R8 + signing
@@ -144,7 +148,7 @@ Krushi/
 | `products/{productId}` | `name`, `category` (`seed` \| `fertilizer` \| `pesticide` \| `herbicide`), `subCategory`, `packSize`, `unit`, `barcode` | Public catalog readable by all users |
 | `inventory/{shopId}_{productId}` | `shopId`, `productId`, `stock`, `price`, `updatedAt` | Updated only by owning seller |
 | `reservations/{reservationId}` | `farmerId`, `farmerName`, `shopId`, `productId`, `qty`, `code`, `status` (`active` \| `completed` \| `expired` \| `cancelled`), `validTill` | Created inside an atomic Firestore `runTransaction` |
-| `posts/{postId}` | `shopId`, `type` (`offer` \| `new_arrival` \| `farming_tip` \| `reel`), `caption`, `mediaUrl`, `likes` | Shop offers, arrivals, crop tips, and vertical reels |
+| `posts/{postId}` | `shopId`, `type` (`offer` \| `new_arrival` \| `farming_tip`), `caption`, `mediaUrl`, `likes` | Shop offers, arrivals, and farming tips |
 
 - **Live Stock Calculation**: `liveStock = totalStock - sum(active non-expired holds)`.
 - **Concurrency Safety**: Reservations run inside atomic Firestore transactions (`runTransaction`), preventing double-booking of the last bags.
@@ -196,7 +200,7 @@ Works without a billing card using **Firebase Phone Auth (SMS OTP)** and **Cloud
    flutter pub get
    flutter run --dart-define-from-file=.env
    ```
-5. **Initial Seller Onboarding**: Sign in as a Seller, set `verified: true` on the shop document in Firestore Console, and tap **Load Starter Agro Catalog (20 Products)** on the Seller Stock Dashboard.
+5. **Initial Seller Onboarding**: Sign in as a Seller, set `verified: true` on the shop document in Firestore Console, and tap **Load Starter Agro Catalog (23 Products)** on the Seller Stock Dashboard.
 
 > **Spark Plan Behavior**: Active holds past `validTill` are expired client-side (`expireStaleReservations`) within [`firestore.rules`](firestore.rules), and local document picks fall back gracefully when Firebase Storage is not enabled.
 
