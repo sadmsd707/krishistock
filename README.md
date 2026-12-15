@@ -41,7 +41,7 @@
    - GPS auto-detection (`geolocator`) with manual village/location selector ([`LocationPickerSheet`](lib/presentation/farmer/widgets/location_picker_sheet.dart)).
 2. **5-Tab Bottom Navigation**: `Seeds` | `Fertilizers` | `Pesticides` | `Herbicides` | `Nearby Shops`.
 3. **Top App Bar** ([`FarmerTopBar`](lib/presentation/farmer/widgets/farmer_top_bar.dart)): Current location + change button, `"Search by need"` query bar (`Urea`, `Confidor`, etc.), and quick actions for **My Holds** and **Profile**.
-4. **Category Feeds** ([`CategoryFeedTab`](lib/presentation/farmer/tabs/category_feed_tab.dart)): Circular story-style sub-categories (including `Soybean`, `Cotton`, `Wheat`, `Onion`, `Vegetables`, and `Other` in Seeds, plus `Other` across all categories) above an Instagram-style feed of dealer offers, live priced inventory cards, studio product images, and crop tips with green `Verified Dealer` badge, live price, distance, and amber `Reserve` CTA.
+4. **Amazon / Flipkart-Style Category Catalogs** ([`CategoryFeedTab`](lib/presentation/farmer/tabs/category_feed_tab.dart), [`CatalogProductCard`](lib/presentation/farmer/widgets/catalog_product_card.dart)): Circular story-style sub-categories (`Soybean`, `Cotton`, `Wheat`, `Onion`, `Vegetables`, `Other` in Seeds, plus `Other` across all categories) with `Nearest`, `Lowest Price`, and `In-Stock Only` filters, **List / 2-Column Grid** toggle, studio product images, ₹ price, live stock, green `Verified` shop badge, full **shop street address**, and amber **Reserve** button.
 5. **Nearby Shops** ([`NearbyShopsTab`](lib/presentation/farmer/tabs/nearby_shops_tab.dart)): Interactive map overview and distance-sorted list of verified shops with open/closed timings.
 6. **Product & Shops Comparison** ([`ProductShopsScreen`](lib/presentation/farmer/screens/product_shops_screen.dart)): Compare verified dealers stocking a product with `Nearest`, `Lowest Price`, and `In-Stock Only` filters, `License Verified` badge, live stock count, and `"Updated X min ago"` timestamp.
 7. **Shop Detail & Atomic Stock Hold** ([`ShopDetailHoldScreen`](lib/presentation/farmer/screens/shop_detail_hold_screen.dart)): Shop owner, fertilizer license number, timings, **Google Maps Directions** link (`url_launcher`), quantity stepper capped at live available stock, and instant 4-digit booking code with a live 3-hour countdown (`HOLD_DURATION_MINUTES=180`).
@@ -114,7 +114,7 @@ Krushi/
 │       ├── farmer/
 │       │   ├── farmer_shell.dart                # 5-tab navigation shell
 │       │   ├── tabs/                            # CategoryFeedTab, NearbyShopsTab
-│       │   ├── widgets/                         # FarmerTopBar, FeedPostCard, StorySubcategoryRow, LocationPickerSheet
+│       │   ├── widgets/                         # FarmerTopBar, CatalogProductCard, StorySubcategoryRow, LocationPickerSheet
 │       │   └── screens/                         # ProductShops, ShopDetailHold, MyHolds, SearchResults, FarmerProfile
 │       └── seller/
 │           ├── seller_shell.dart                # 3-tab navigation shell

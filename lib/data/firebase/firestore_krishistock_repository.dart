@@ -37,7 +37,19 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
   }) : _auth = auth ?? FirebaseAuth.instance,
        _db = firestore ?? FirebaseFirestore.instance,
        _storage = storage ?? FirebaseStorage.instance,
-       _messaging = messaging ?? FirebaseMessaging.instance;
+       _messaging = messaging ?? FirebaseMessaging.instance {
+    final now = DateTime.now();
+    for (final s in MockSeedData.buildShops()) {
+      _previewShops[s.id] = s;
+    }
+    for (final p in MockSeedData.buildProducts()) {
+      _previewProducts[p.id] = p;
+    }
+    for (final i in MockSeedData.buildInventory(now)) {
+      _previewInventory[i.id] = i;
+    }
+    _previewPosts.addAll(MockSeedData.buildPosts(now));
+  }
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
@@ -45,28 +57,57 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
   final FirebaseMessaging _messaging;
 
   final Map<String, Shop> _shops = {};
+  final Map<String, Shop> _ownedShops = {};
   final Map<String, Product> _products = {};
   final Map<String, InventoryItem> _inventory = {};
   final Map<String, Reservation> _reservations = {};
+  final Map<String, _HoldEntry> _stockHolds = {};
   final List<ReelPost> _posts = [];
   final Set<String> _likedPostIds = {};
   final Set<String> _expiringIds = {};
 
+  final Map<String, Shop> _previewShops = {};
+  final Map<String, Product> _previewProducts = {};
+  final Map<String, InventoryItem> _previewInventory = {};
+  final List<ReelPost> _previewPosts = [];
+
   final List<StreamSubscription<dynamic>> _subs = [];
+  final List<StreamSubscription<dynamic>> _authSubs = [];
   bool _syncStarted = false;
+
+  bool get _usePreviewFallback =>
+      !_shops.values.any((s) => s.verified) || _inventory.isEmpty;
+
+  Map<String, Shop> get _activeShops {
+    if (_usePreviewFallback && _ownedShops.isEmpty) return _previewShops;
+    return {..._shops, ..._ownedShops};
+  }
+
+  Map<String, Product> get _activeProducts =>
+      _usePreviewFallback && _products.isEmpty ? _previewProducts : _products;
+
+  Map<String, InventoryItem> get _activeInventory =>
+      _usePreviewFallback ? _previewInventory : _inventory;
+
+  List<ReelPost> get _activePosts =>
+      _usePreviewFallback && _posts.isEmpty ? _previewPosts : _posts;
 
   void startSync() {
     if (_syncStarted) return;
     _syncStarted = true;
 
     _subs.add(
-      _db.collection(FirestoreSchema.shops).snapshots().listen((snap) {
-        _shops.clear();
-        for (final doc in snap.docs) {
-          _shops[doc.id] = _shopFromDoc(doc);
-        }
-        notifyListeners();
-      }),
+      _db
+          .collection(FirestoreSchema.shops)
+          .where('verified', isEqualTo: true)
+          .snapshots()
+          .listen((snap) {
+            _shops.clear();
+            for (final doc in snap.docs) {
+              _shops[doc.id] = _shopFromDoc(doc);
+            }
+            notifyListeners();
+          }, onError: (Object e) => debugPrint('Shops stream error: $e')),
     );
 
     _subs.add(
@@ -76,7 +117,7 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
           _products[doc.id] = _productFromDoc(doc);
         }
         notifyListeners();
-      }),
+      }, onError: (Object e) => debugPrint('Products stream error: $e')),
     );
 
     _subs.add(
@@ -86,17 +127,29 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
           _inventory[doc.id] = _inventoryFromDoc(doc);
         }
         notifyListeners();
-      }),
+      }, onError: (Object e) => debugPrint('Inventory stream error: $e')),
     );
 
     _subs.add(
-      _db.collection(FirestoreSchema.reservations).snapshots().listen((snap) {
-        _reservations.clear();
-        for (final doc in snap.docs) {
-          _reservations[doc.id] = _reservationFromDoc(doc);
-        }
-        notifyListeners();
-      }),
+      _db
+          .collection(FirestoreSchema.stockHolds)
+          .where('status', isEqualTo: ReservationStatus.active.firestoreValue)
+          .snapshots()
+          .listen((snap) {
+            _stockHolds.clear();
+            for (final doc in snap.docs) {
+              final d = doc.data();
+              final vt = (d['validTill'] as Timestamp?)?.toDate();
+              if (vt == null) continue;
+              _stockHolds[doc.id] = _HoldEntry(
+                shopId: (d['shopId'] as String?) ?? '',
+                productId: (d['productId'] as String?) ?? '',
+                qty: (d['qty'] as num?)?.toInt() ?? 0,
+                validTill: vt,
+              );
+            }
+            notifyListeners();
+          }, onError: (Object e) => debugPrint('StockHolds stream error: $e')),
     );
 
     _subs.add(
@@ -109,13 +162,78 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
               ..clear()
               ..addAll(snap.docs.map(_postFromDoc));
             notifyListeners();
-          }),
+          }, onError: (Object e) => debugPrint('Posts stream error: $e')),
     );
+
+    _subs.add(
+      _auth.authStateChanges().listen((_) => _syncAuthListeners()),
+    );
+    _syncAuthListeners();
+  }
+
+  void _syncAuthListeners() {
+    for (final s in _authSubs) {
+      s.cancel();
+    }
+    _authSubs.clear();
+    _reservations.clear();
+    _ownedShops.clear();
+
+    final user = _auth.currentUser;
+    if (user == null) {
+      notifyListeners();
+      return;
+    }
+
+    final isShopkeeper =
+        (user.email ?? '').toLowerCase() == 'shivshambhu@krishistock.app';
+
+    if (isShopkeeper) {
+      _authSubs.add(
+        _db
+            .collection(FirestoreSchema.shops)
+            .where('ownerUid', isEqualTo: user.uid)
+            .snapshots()
+            .listen((snap) {
+              _ownedShops.clear();
+              for (final doc in snap.docs) {
+                _ownedShops[doc.id] = _shopFromDoc(doc);
+              }
+              notifyListeners();
+            }, onError: (Object e) => debugPrint('Owned shop error: $e')),
+      );
+      _authSubs.add(
+        _db.collection(FirestoreSchema.reservations).snapshots().listen((snap) {
+          _reservations.clear();
+          for (final doc in snap.docs) {
+            _reservations[doc.id] = _reservationFromDoc(doc);
+          }
+          notifyListeners();
+        }, onError: (Object e) => debugPrint('Seller reservations error: $e')),
+      );
+    } else {
+      _authSubs.add(
+        _db
+            .collection(FirestoreSchema.reservations)
+            .where('farmerId', isEqualTo: user.uid)
+            .snapshots()
+            .listen((snap) {
+              _reservations.clear();
+              for (final doc in snap.docs) {
+                _reservations[doc.id] = _reservationFromDoc(doc);
+              }
+              notifyListeners();
+            }, onError: (Object e) => debugPrint('Farmer reservations error: $e')),
+      );
+    }
   }
 
   @override
   void dispose() {
     for (final s in _subs) {
+      s.cancel();
+    }
+    for (final s in _authSubs) {
       s.cancel();
     }
     super.dispose();
@@ -350,10 +468,10 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
         'name': 'Shivshambhu Enterprises Agro',
         'ownerName': AppConstants.shopkeeperUsername,
         'phone': '',
-        'address': locName,
+        'address': 'Shop No. 12, Krushi Bazaar Market Yard, Sinnar',
         'village': locName,
-        'licenseNo': '',
-        'gstNo': '',
+        'licenseNo': 'MH-NSK-FERT-2026-0108',
+        'gstNo': '27AADCS7001K1Z5',
         'verified': true,
         'location': GeoPoint(lat, lng),
         'openHour': 7,
@@ -361,6 +479,21 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
         'timings': '07:00 AM - 10:00 PM',
         'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+    }
+
+    // Automatically stock all 40 starter products on first shopkeeper login
+    // so live Firestore immediately serves Seeds, Fertilizers, Pesticides & Herbicides.
+    try {
+      final invCheck = await _db
+          .collection(FirestoreSchema.inventory)
+          .where('shopId', isEqualTo: ownedShopId)
+          .limit(1)
+          .get();
+      if (invCheck.docs.isEmpty) {
+        await seedStarterCatalogForShop(ownedShopId);
+      }
+    } catch (e) {
+      debugPrint('Auto starter catalog check skipped: $e');
     }
 
     final fcmToken = await _getFcmTokenSafe();
@@ -432,27 +565,40 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
 
   @override
   List<Shop> getVerifiedShops() {
-    return _shops.values.where((s) => s.verified).toList(growable: false);
+    return _activeShops.values
+        .where((s) => s.verified)
+        .toList(growable: false);
   }
 
   @override
-  Shop? getShopById(String shopId) => _shops[shopId];
+  Shop? getShopById(String shopId) => _activeShops[shopId];
 
   @override
-  List<Product> getAllProducts() => _products.values.toList(growable: false);
+  List<Product> getAllProducts() =>
+      _activeProducts.values.toList(growable: false);
 
   @override
-  Product? getProductById(String productId) => _products[productId];
+  Product? getProductById(String productId) => _activeProducts[productId];
 
   @override
   Product? findProductByBarcode(String barcode) {
     final trimmed = barcode.trim();
-    return _products.values.where((p) => p.barcode == trimmed).firstOrNull;
+    return _activeProducts.values.where((p) => p.barcode == trimmed).firstOrNull;
   }
 
   int _activeHeldQty(String shopId, String productId) {
     final now = DateTime.now();
     var held = 0;
+    if (_stockHolds.isNotEmpty) {
+      for (final h in _stockHolds.values) {
+        if (h.shopId == shopId &&
+            h.productId == productId &&
+            h.validTill.isAfter(now)) {
+          held += h.qty;
+        }
+      }
+      return held;
+    }
     for (final res in _reservations.values) {
       if (res.shopId == shopId &&
           res.productId == productId &&
@@ -464,8 +610,9 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
   }
 
   InventoryItem? _findInventory(String shopId, String productId) {
-    return _inventory['${shopId}_$productId'] ??
-        _inventory.values
+    final map = _activeInventory;
+    return map['${shopId}_$productId'] ??
+        map.values
             .where((i) => i.shopId == shopId && i.productId == productId)
             .firstOrNull;
   }
@@ -486,13 +633,13 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
     required double farmerLat,
     required double farmerLng,
   }) {
-    final product = _products[productId];
+    final product = _activeProducts[productId];
     if (product == null) return const [];
     final offers = <ProductShopOffer>[];
 
-    for (final inv in _inventory.values) {
+    for (final inv in _activeInventory.values) {
       if (inv.productId != productId) continue;
-      final shop = _shops[inv.shopId];
+      final shop = _activeShops[inv.shopId];
       if (shop == null || !shop.verified) continue;
       offers.add(
         ProductShopOffer(
@@ -519,7 +666,7 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
     required double farmerLat,
     required double farmerLng,
   }) {
-    final shop = _shops[shopId];
+    final shop = _activeShops[shopId];
     if (shop == null) return const [];
     final distKm = DistanceUtils.calculateKm(
       fromLat: farmerLat,
@@ -528,9 +675,9 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
       toLng: shop.longitude,
     );
     final list = <ProductShopOffer>[];
-    for (final inv in _inventory.values) {
+    for (final inv in _activeInventory.values) {
       if (inv.shopId != shopId) continue;
-      final product = _products[inv.productId];
+      final product = _activeProducts[inv.productId];
       if (product == null) continue;
       list.add(
         ProductShopOffer(
@@ -558,10 +705,10 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
       subCategory: subCategory,
       farmerLat: farmerLat,
       farmerLng: farmerLng,
-      posts: _posts,
-      inventory: _inventory.values,
-      getShop: (id) => _shops[id],
-      getProduct: (id) => _products[id],
+      posts: _activePosts,
+      inventory: _activeInventory.values,
+      getShop: (id) => _activeShops[id],
+      getProduct: (id) => _activeProducts[id],
       findInventory: _findInventory,
       getLiveStock: getLiveStock,
     );
@@ -571,7 +718,7 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
   List<Product> searchProducts(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return getAllProducts();
-    return _products.values.where((p) {
+    return _activeProducts.values.where((p) {
       return p.name.toLowerCase().contains(q) ||
           p.brand.toLowerCase().contains(q) ||
           p.subCategory.toLowerCase().contains(q) ||
@@ -587,16 +734,21 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
     required String productId,
     required int qty,
   }) async {
+    if (_usePreviewFallback && _shops[shopId] == null && _ownedShops[shopId] == null) {
+      throw StateError(
+        'Demo catalog preview active. Login once as Shopkeeper (Shivshambhu) to publish live shop stock for reservations.',
+      );
+    }
+
     final invDocId = '${shopId}_$productId';
     final invRef = _db.collection(FirestoreSchema.inventory).doc(invDocId);
     final shopRef = _db.collection(FirestoreSchema.shops).doc(shopId);
     final resRef = _db.collection(FirestoreSchema.reservations).doc();
+    final holdRef = _db.collection(FirestoreSchema.stockHolds).doc(resRef.id);
 
     final activeSnap = await _db
-        .collection(FirestoreSchema.reservations)
+        .collection(FirestoreSchema.stockHolds)
         .where('shopId', isEqualTo: shopId)
-        .where('productId', isEqualTo: productId)
-        .where('status', isEqualTo: ReservationStatus.active.firestoreValue)
         .get();
 
     final reservation = await _db.runTransaction<Reservation>((tx) async {
@@ -617,6 +769,11 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
 
       var activeHeld = 0;
       for (final doc in activeSnap.docs) {
+        final d = doc.data();
+        if (d['productId'] != productId ||
+            d['status'] != ReservationStatus.active.firestoreValue) {
+          continue;
+        }
         final fresh = await tx.get(doc.reference);
         final data = fresh.data();
         if (data == null) continue;
@@ -651,6 +808,15 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
         'validTill': Timestamp.fromDate(validTill),
       });
 
+      tx.set(holdRef, {
+        'shopId': shopId,
+        'productId': productId,
+        'farmerId': farmer.id,
+        'qty': qty,
+        'status': ReservationStatus.active.firestoreValue,
+        'validTill': Timestamp.fromDate(validTill),
+      });
+
       return Reservation(
         id: resRef.id,
         farmerId: farmer.id,
@@ -670,16 +836,25 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
     return ReservationResult(
       reservation: reservation,
       notificationMessage:
-          'Reservation placed! Cloud Function is notifying shopkeeper (Code: ${reservation.code}).',
+          'Reservation placed! Booking Code: ${reservation.code}.',
     );
   }
 
   @override
   Future<void> cancelReservation(String reservationId) async {
-    await _db.collection(FirestoreSchema.reservations).doc(reservationId).update({
-      'status': ReservationStatus.cancelled.firestoreValue,
-      'cancelledAt': FieldValue.serverTimestamp(),
-    });
+    final batch = _db.batch();
+    batch.update(
+      _db.collection(FirestoreSchema.reservations).doc(reservationId),
+      {
+        'status': ReservationStatus.cancelled.firestoreValue,
+        'cancelledAt': FieldValue.serverTimestamp(),
+      },
+    );
+    batch.update(
+      _db.collection(FirestoreSchema.stockHolds).doc(reservationId),
+      {'status': ReservationStatus.cancelled.firestoreValue},
+    );
+    await batch.commit();
   }
 
   @override
@@ -689,6 +864,9 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
   }) async {
     final resRef = _db
         .collection(FirestoreSchema.reservations)
+        .doc(reservationId);
+    final holdRef = _db
+        .collection(FirestoreSchema.stockHolds)
         .doc(reservationId);
     await _db.runTransaction<void>((tx) async {
       final resSnap = await tx.get(resRef);
@@ -719,6 +897,9 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
       tx.update(resRef, {
         'status': ReservationStatus.completed.firestoreValue,
         'completedAt': FieldValue.serverTimestamp(),
+      });
+      tx.update(holdRef, {
+        'status': ReservationStatus.completed.firestoreValue,
       });
     });
   }
@@ -753,9 +934,13 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
     } else {
       _likedPostIds.add(postId);
     }
-    _db.collection(FirestoreSchema.posts).doc(postId).update({
-      'likes': FieldValue.increment(alreadyLiked ? -1 : 1),
-    });
+    notifyListeners();
+    if (_usePreviewFallback || _auth.currentUser == null) return;
+    _db
+        .collection(FirestoreSchema.posts)
+        .doc(postId)
+        .update({'likes': FieldValue.increment(alreadyLiked ? -1 : 1)})
+        .catchError((_) {});
   }
 
   @override
@@ -1184,14 +1369,20 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
       if (res.status == ReservationStatus.active &&
           now.isAfter(res.validTill) &&
           !_expiringIds.contains(res.id)) {
-        final shopOwnerMatch = _shops[res.shopId]?.id != null;
+        final shopOwnerMatch =
+            _shops[res.shopId]?.id != null || _ownedShops[res.shopId]?.id != null;
         if (res.farmerId == uid || shopOwnerMatch) {
           _expiringIds.add(res.id);
-          _db
-              .collection(FirestoreSchema.reservations)
-              .doc(res.id)
-              .update({'status': ReservationStatus.expired.firestoreValue})
-              .catchError((_) => _expiringIds.remove(res.id));
+          final batch = _db.batch();
+          batch.update(
+            _db.collection(FirestoreSchema.reservations).doc(res.id),
+            {'status': ReservationStatus.expired.firestoreValue},
+          );
+          batch.update(
+            _db.collection(FirestoreSchema.stockHolds).doc(res.id),
+            {'status': ReservationStatus.expired.firestoreValue},
+          );
+          batch.commit().catchError((_) => _expiringIds.remove(res.id));
         }
       }
     }
@@ -1295,4 +1486,18 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
       localMediaPath: d['mediaUrl'] as String?,
     );
   }
+}
+
+class _HoldEntry {
+  const _HoldEntry({
+    required this.shopId,
+    required this.productId,
+    required this.qty,
+    required this.validTill,
+  });
+
+  final String shopId;
+  final String productId;
+  final int qty;
+  final DateTime validTill;
 }

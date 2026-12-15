@@ -24,6 +24,7 @@ class FirestoreSchema {
   static const String products = 'products';
   static const String inventory = 'inventory';
   static const String reservations = 'reservations';
+  static const String stockHolds = 'stockHolds';
   static const String posts = 'posts';
 }
 

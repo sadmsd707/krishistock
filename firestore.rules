@@ -15,12 +15,26 @@ service cloud.firestore {
         get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid;
     }
 
+    function canUpdateActiveHold() {
+      return isSignedIn() && resource.data.status == 'active' && (
+        (resource.data.farmerId == request.auth.uid &&
+          request.resource.data.status == 'cancelled') ||
+        ((isShopOwner(resource.data.shopId) || isPrimaryShopkeeper()) &&
+          request.resource.data.status == 'completed') ||
+        ((resource.data.farmerId == request.auth.uid ||
+          isShopOwner(resource.data.shopId) ||
+          isPrimaryShopkeeper()) &&
+          request.resource.data.status == 'expired' &&
+          request.time >= resource.data.validTill)
+      );
+    }
+
     match /users/{userId} {
       allow read, write: if isSignedIn() && request.auth.uid == userId;
     }
 
     match /shops/{shopId} {
-      // Only verified shops are publicly readable; owners and primary shopkeeper Shivshambhu can read unverified shops.
+      // Farmers read verified shops; owners and primary shopkeeper Shivshambhu read their shop even if pending.
       allow read: if resource.data.verified == true ||
         (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
         isPrimaryShopkeeper();
@@ -29,7 +43,6 @@ service cloud.firestore {
         request.resource.data.ownerUid == request.auth.uid &&
         (request.resource.data.verified == false || isPrimaryShopkeeper());
 
-      // Shopkeepers can update profile/documents/FCM token; Shivshambhu may also manage verified status.
       allow update: if isSignedIn() && (
         isPrimaryShopkeeper() ||
         (resource.data.ownerUid == request.auth.uid &&
@@ -60,19 +73,19 @@ service cloud.firestore {
         request.resource.data.status == 'active' &&
         request.resource.data.qty > 0;
 
-      // Farmer may cancel own active hold; shop owner or Shivshambhu may mark active hold completed;
-      // participants may mark an active hold expired once validTill passes (Spark free plan support).
-      allow update: if isSignedIn() && resource.data.status == 'active' && (
-        (resource.data.farmerId == request.auth.uid &&
-          request.resource.data.status == 'cancelled') ||
-        ((isShopOwner(resource.data.shopId) || isPrimaryShopkeeper()) &&
-          request.resource.data.status == 'completed') ||
-        ((resource.data.farmerId == request.auth.uid ||
-          isShopOwner(resource.data.shopId) ||
-          isPrimaryShopkeeper()) &&
-          request.resource.data.status == 'expired' &&
-          request.time >= resource.data.validTill)
-      );
+      allow update: if canUpdateActiveHold();
+    }
+
+    match /stockHolds/{holdId} {
+      // Non-PII hold quantities (qty, validTill, status) for accurate live stock without leaking farmer PII.
+      allow read: if true;
+
+      allow create: if isSignedIn() &&
+        request.resource.data.farmerId == request.auth.uid &&
+        request.resource.data.status == 'active' &&
+        request.resource.data.qty > 0;
+
+      allow update: if canUpdateActiveHold();
     }
 
     match /posts/{postId} {

@@ -285,6 +285,7 @@ class AppLocalizations {
   String get liveStock => _tr('Live Stock', 'लाइव स्टॉक', 'थेट साठा');
   String get distance => _tr('Distance', 'दूरी', 'अंतर');
   String get price => _tr('Price', 'दाम', 'दर');
+  String get shopsShort => _tr('Shops', 'दुकानें', 'दुकाने');
 
   // Shop Detail & Hold
   String get owner => _tr('Owner', 'मालिक', 'मालक');

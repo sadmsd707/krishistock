@@ -238,8 +238,14 @@ void main() {
         expect(find.text('Nearby Shops'), findsOneWidget);
         expect(find.byTooltip('Reels'), findsNothing);
 
-        // Seeds tab has product images, prices, and "Other" sub-category
+        // Seeds tab shows Amazon/Flipkart-style cards with images, shop address, prices, Grid toggle, and "Other" sub-category
         expect(find.byType(Image), findsWidgets);
+        expect(find.textContaining('Sinnar'), findsWidgets);
+        await tester.tap(find.byTooltip('Grid View').first);
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('List View'), findsWidgets);
+        await tester.tap(find.byTooltip('List View').first);
+        await tester.pumpAndSettle();
         await tester.drag(
           find.byType(ListView).first,
           const Offset(-320, 0),
@@ -250,13 +256,14 @@ void main() {
         expect(find.text('Pioneer P-3396 Hybrid Maize (5 kg)'), findsWidgets);
         expect(find.text('₹1480 / bag'), findsWidgets);
 
-        // Switch to Fertilizers tab and check Urea + Raut Agro Agency
+        // Switch to Fertilizers tab, filter by Urea story, and open Product & Shops List
         await tester.tap(find.text('Fertilizers'));
         await tester.pumpAndSettle();
         expect(find.text('Urea'), findsWidgets);
-        expect(find.text('Raut Agro Agency'), findsWidgets);
+        expect(find.text('Kisan Seva Krishi Kendra'), findsWidgets);
 
-        // Tap Product card to open Product & Shops List
+        await tester.tap(find.text('Urea').first);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('IFFCO Neem Coated Urea (45 kg)').first);
         await tester.pumpAndSettle();
         expect(find.text('Nearest'), findsOneWidget);
