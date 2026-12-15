@@ -54,36 +54,28 @@ class ReservationResult {
   final String notificationMessage;
 }
 
-class OtpDispatchResult {
-  const OtpDispatchResult({
-    this.verificationId,
-    this.autoVerified = false,
-    this.autoOtpCode,
-  });
-
-  final String? verificationId;
-  final bool autoVerified;
-  final String? autoOtpCode;
-}
-
 abstract class KrishistockRepository extends ChangeNotifier {
-  Future<OtpDispatchResult> sendPhoneOtp({required String phone});
-
-  Future<AppUser> verifyPhoneOtp({
-    required String phone,
-    required String otpCode,
-    String? verificationId,
-    required UserMode mode,
-    String? name,
+  Future<AppUser> loginFarmer({
+    required String username,
+    required String password,
     String? village,
     double? latitude,
     double? longitude,
   });
 
-  Future<AppUser> signInWithPhone({
+  Future<AppUser> registerFarmer({
+    required String username,
+    required String password,
+    required String name,
     required String phone,
-    required UserMode mode,
-    String? name,
+    required String village,
+    required double latitude,
+    required double longitude,
+  });
+
+  Future<AppUser> loginShopkeeper({
+    required String username,
+    required String password,
     String? village,
     double? latitude,
     double? longitude,

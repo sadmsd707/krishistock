@@ -88,50 +88,65 @@ class SessionNotifier extends StateNotifier<SessionState> {
     );
   }
 
-  Future<OtpDispatchResult> sendPhoneOtp({required String phone}) {
-    return _repo.sendPhoneOtp(phone: phone);
-  }
-
-  Future<AppUser> verifyPhoneOtp({
-    required String phone,
-    required String otpCode,
-    String? verificationId,
-    required UserMode mode,
-    String? name,
+  Future<AppUser> loginFarmer({
+    required String username,
+    required String password,
   }) async {
-    final user = await _repo.verifyPhoneOtp(
-      phone: phone,
-      otpCode: otpCode,
-      verificationId: verificationId,
-      mode: mode,
-      name: name,
+    final user = await _repo.loginFarmer(
+      username: username,
+      password: password,
       village: state.locationName,
       latitude: state.latitude,
       longitude: state.longitude,
     );
     state = state.copyWith(
       user: user,
-      selectedMode: mode,
+      selectedMode: UserMode.farmer,
+      locationName: user.village.isNotEmpty ? user.village : state.locationName,
+      latitude: user.latitude,
+      longitude: user.longitude,
     );
     return user;
   }
 
-  Future<AppUser> loginWithPhone({
+  Future<AppUser> registerFarmer({
+    required String username,
+    required String password,
+    required String name,
     required String phone,
-    required UserMode mode,
-    String? name,
+    required String village,
   }) async {
-    final user = await _repo.signInWithPhone(
-      phone: phone,
-      mode: mode,
+    final user = await _repo.registerFarmer(
+      username: username,
+      password: password,
       name: name,
+      phone: phone,
+      village: village,
+      latitude: state.latitude,
+      longitude: state.longitude,
+    );
+    state = state.copyWith(
+      user: user,
+      selectedMode: UserMode.farmer,
+      locationName: user.village,
+    );
+    return user;
+  }
+
+  Future<AppUser> loginShopkeeper({
+    required String username,
+    required String password,
+  }) async {
+    final user = await _repo.loginShopkeeper(
+      username: username,
+      password: password,
       village: state.locationName,
       latitude: state.latitude,
       longitude: state.longitude,
     );
     state = state.copyWith(
       user: user,
-      selectedMode: mode,
+      selectedMode: UserMode.seller,
     );
     return user;
   }
@@ -155,27 +170,10 @@ class SessionNotifier extends StateNotifier<SessionState> {
       state = state.copyWith(selectedMode: nextMode);
       return;
     }
-    if (nextMode == UserMode.seller) {
-      final sellerUser = await _repo.signInWithPhone(
-        phone: current.isGuest ? '9822011223' : current.phone,
-        mode: UserMode.seller,
-        name: current.isGuest ? 'Rajesh Raut' : current.name,
-        village: state.locationName,
-        latitude: state.latitude,
-        longitude: state.longitude,
-      );
-      state = state.copyWith(user: sellerUser, selectedMode: UserMode.seller);
-    } else {
-      final farmerUser = await _repo.signInWithPhone(
-        phone: current.phone.isEmpty ? '9876543210' : current.phone,
-        mode: UserMode.farmer,
-        name: current.isGuest ? 'Suresh Deshpande' : current.name,
-        village: state.locationName,
-        latitude: state.latitude,
-        longitude: state.longitude,
-      );
-      state = state.copyWith(user: farmerUser, selectedMode: UserMode.farmer);
-    }
+    state = state.copyWith(
+      user: current.copyWith(mode: nextMode),
+      selectedMode: nextMode,
+    );
   }
 
   Future<void> updateProfile({

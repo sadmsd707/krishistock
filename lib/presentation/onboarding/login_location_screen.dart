@@ -8,12 +8,11 @@ import '../../core/constants/app_constants.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_provider.dart';
 import '../../core/widgets/krishistock_logo.dart';
-import '../../data/firebase/firebase_config.dart';
-import '../../data/firebase/pnv_service.dart';
 import '../farmer/farmer_shell.dart';
 import '../farmer/widgets/location_picker_sheet.dart';
 import '../providers/app_providers.dart';
 import '../seller/seller_shell.dart';
+import 'widgets/auth_forms.dart';
 
 class LoginLocationScreen extends ConsumerStatefulWidget {
   const LoginLocationScreen({super.key});
@@ -24,43 +23,12 @@ class LoginLocationScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
-  final TextEditingController _phoneCtrl = TextEditingController();
-  final TextEditingController _otpCtrl = TextEditingController();
-  final TextEditingController _nameCtrl = TextEditingController();
-
-  final FirebasePnvService _pnvService = FirebasePnvService();
-  bool _otpSent = false;
-  bool _pnvAvailable = false;
-  bool _autoVerifying = false;
-  bool _submitting = false;
-  String? _verificationId;
-  String? _errorText;
-  Timer? _autoVerifyTimer;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _trySilentGpsDetect();
-      _checkPnvSupport();
     });
-  }
-
-  Future<void> _checkPnvSupport() async {
-    if (!FirebaseConfig.isFirebaseInitialized) return;
-    final supported = await _pnvService.isCarrierVerificationSupported();
-    if (mounted && supported) {
-      setState(() => _pnvAvailable = true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _autoVerifyTimer?.cancel();
-    _phoneCtrl.dispose();
-    _otpCtrl.dispose();
-    _nameCtrl.dispose();
-    super.dispose();
   }
 
   Future<void> _trySilentGpsDetect() async {
@@ -88,114 +56,6 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
     }
   }
 
-  Future<void> _sendOtp() async {
-    final l10n = AppLocalizations.of(context);
-    final digits = _phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.length != 10) {
-      setState(() => _errorText = l10n.invalidMobile);
-      return;
-    }
-
-    setState(() {
-      _errorText = null;
-      _submitting = true;
-    });
-
-    try {
-      final result =
-          await ref.read(sessionProvider.notifier).sendPhoneOtp(phone: digits);
-      if (!mounted) return;
-
-      if (result.autoVerified) {
-        await _completeLogin();
-        return;
-      }
-
-      setState(() {
-        _submitting = false;
-        _verificationId = result.verificationId;
-        _otpSent = true;
-        _autoVerifying = !FirebaseConfig.isFirebaseInitialized;
-      });
-
-      if (!FirebaseConfig.isFirebaseInitialized && result.autoOtpCode != null) {
-        _autoVerifyTimer?.cancel();
-        _autoVerifyTimer = Timer(const Duration(seconds: 2), () {
-          if (!mounted || !_otpSent) return;
-          _otpCtrl.text = result.autoOtpCode!;
-          _completeLogin();
-        });
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _submitting = false;
-        _errorText = e.toString();
-      });
-    }
-  }
-
-  Future<void> _completeLogin() async {
-    _autoVerifyTimer?.cancel();
-    final digits = _phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.length != 10) return;
-
-    setState(() {
-      _submitting = true;
-      _autoVerifying = false;
-      _errorText = null;
-    });
-
-    try {
-      final mode = ref.read(sessionProvider).selectedMode;
-      await ref.read(sessionProvider.notifier).verifyPhoneOtp(
-            phone: digits,
-            otpCode: _otpCtrl.text,
-            verificationId: _verificationId,
-            mode: mode,
-            name: _nameCtrl.text,
-          );
-
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      _navigateToHome(mode);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _submitting = false;
-        _errorText = e.toString();
-      });
-    }
-  }
-
-  Future<void> _signInViaCarrierPnv() async {
-    setState(() {
-      _errorText = null;
-      _submitting = true;
-    });
-    try {
-      final verifiedE164 = await _pnvService.signInWithCarrierVerification();
-      final digits = verifiedE164.replaceAll(RegExp(r'[^0-9]'), '');
-      final tenDigit =
-          digits.length >= 10 ? digits.substring(digits.length - 10) : digits;
-      final mode = ref.read(sessionProvider).selectedMode;
-      await ref.read(sessionProvider.notifier).loginWithPhone(
-            phone: tenDigit,
-            mode: mode,
-            name: _nameCtrl.text,
-          );
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      _navigateToHome(mode);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _submitting = false;
-        _errorText = e.toString();
-      });
-    }
-  }
-
   Future<void> _browseWithoutLogin() async {
     await ref.read(sessionProvider.notifier).browseAsGuest();
     if (!mounted) return;
@@ -203,9 +63,8 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
   }
 
   void _navigateToHome(UserMode mode) {
-    final target = mode == UserMode.seller
-        ? const SellerShell()
-        : const FarmerShell();
+    final target =
+        mode == UserMode.seller ? const SellerShell() : const FarmerShell();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => target),
     );
@@ -229,12 +88,12 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
+                  const Expanded(
                     child: Row(
                       children: [
-                        const KrishistockLogo(size: 40),
-                        const SizedBox(width: 9),
-                        const Flexible(
+                        KrishistockLogo(size: 40),
+                        SizedBox(width: 9),
+                        Flexible(
                           child: Text(
                             AppConstants.appName,
                             maxLines: 1,
@@ -270,7 +129,7 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Mode Selector: Farmer vs Seller
+              // Mode Selector: Farmer vs Shopkeeper
               Row(
                 children: [
                   Expanded(
@@ -350,7 +209,10 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
                     ),
                     TextButton.icon(
                       onPressed: () => LocationPickerSheet.show(context),
-                      icon: const Icon(Icons.edit_location_alt_outlined, size: 18),
+                      icon: const Icon(
+                        Icons.edit_location_alt_outlined,
+                        size: 18,
+                      ),
                       label: Text(l10n.changeLocation),
                     ),
                   ],
@@ -359,147 +221,19 @@ class _LoginLocationScreenState extends ConsumerState<LoginLocationScreen> {
 
               const SizedBox(height: 18),
 
-              // Phone Login Card
+              // Farmer vs Shopkeeper Login Card
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        l10n.loginTitle,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _nameCtrl,
-                        textInputAction: TextInputAction.next,
-                        decoration: InputDecoration(
-                          labelText: l10n.farmerName,
-                          hintText: session.selectedMode == UserMode.seller
-                              ? 'Rajesh Raut'
-                              : 'Suresh Deshpande',
-                          prefixIcon: const Icon(
-                            Icons.person_outline_rounded,
-                            color: AppColors.primaryGreen,
-                          ),
+                  child: session.selectedMode == UserMode.seller
+                      ? ShopkeeperAuthForm(
+                          onAuthenticated: () =>
+                              _navigateToHome(UserMode.seller),
+                        )
+                      : FarmerAuthForm(
+                          onAuthenticated: () =>
+                              _navigateToHome(UserMode.farmer),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _phoneCtrl,
-                        keyboardType: TextInputType.phone,
-                        maxLength: 10,
-                        decoration: InputDecoration(
-                          labelText: l10n.enterMobileHint,
-                          prefixText: '+91  ',
-                          prefixStyle: const TextStyle(
-                            color: AppColors.charcoal,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                          ),
-                          counterText: '',
-                          errorText: _errorText,
-                          prefixIcon: const Icon(
-                            Icons.phone_android_rounded,
-                            color: AppColors.primaryGreen,
-                          ),
-                          suffixIcon: FirebaseConfig.isFirebaseInitialized
-                              ? null
-                              : TextButton(
-                                  onPressed: () {
-                                    _phoneCtrl.text =
-                                        session.selectedMode == UserMode.seller
-                                        ? '9822011223'
-                                        : '9876543210';
-                                    setState(() => _errorText = null);
-                                  },
-                                  child: const Text('Demo'),
-                                ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      if (!_otpSent) ...[
-                        ElevatedButton(
-                          onPressed: _submitting ? null : _sendOtp,
-                          child: Text(l10n.sendOtp),
-                        ),
-                        if (_pnvAvailable) ...[
-                          const SizedBox(height: 10),
-                          OutlinedButton.icon(
-                            onPressed: _submitting ? null : _signInViaCarrierPnv,
-                            icon: const Icon(Icons.sim_card_outlined),
-                            label: Text(l10n.instantCarrierVerify),
-                          ),
-                        ],
-                      ] else ...[
-                        if (_autoVerifying)
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            margin: const EdgeInsets.only(bottom: 12),
-                            decoration: BoxDecoration(
-                              color: AppColors.amberLight,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    color: AppColors.amberDark,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    l10n.otpAutoVerifying,
-                                    style: const TextStyle(
-                                      color: AppColors.amberDark,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        TextField(
-                          controller: _otpCtrl,
-                          keyboardType: TextInputType.number,
-                          maxLength: 6,
-                          decoration: InputDecoration(
-                            labelText: l10n.enterOtpHint,
-                            counterText: '',
-                            prefixIcon: const Icon(
-                              Icons.sms_outlined,
-                              color: AppColors.primaryGreen,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: FilledButton(
-                                onPressed: _submitting ? null : _completeLogin,
-                                child: _submitting
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.2,
-                                          color: AppColors.charcoal,
-                                        ),
-                                      )
-                                    : Text(l10n.autoVerifyNow),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
                 ),
               ),
 

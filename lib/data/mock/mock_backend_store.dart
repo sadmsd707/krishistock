@@ -1,4 +1,5 @@
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/auth_validator.dart';
 import '../../core/utils/code_generator.dart';
 import '../../core/utils/distance_utils.dart';
 import '../../core/utils/product_media_helper.dart';
@@ -31,8 +32,23 @@ class MockBackendStore extends KrishistockRepository {
       _reservations[r.id] = r;
     }
     _posts.addAll(MockSeedData.buildPosts(now));
+    final loc = AppConstants.presetLocations.first;
+    _farmerAccounts['suresh'] = _MockFarmerAccount(
+      user: AppUser(
+        id: 'farmer_demo',
+        username: 'suresh',
+        name: 'Suresh Deshpande',
+        phone: '9876543210',
+        village: loc.name,
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+        mode: UserMode.farmer,
+      ),
+      password: r'farmer123',
+    );
   }
 
+  final Map<String, _MockFarmerAccount> _farmerAccounts = {};
   final Map<String, Shop> _shops = {};
   final Map<String, Product> _products = {};
   final Map<String, InventoryItem> _inventory = {};
@@ -63,75 +79,113 @@ class MockBackendStore extends KrishistockRepository {
   }
 
   @override
-  Future<OtpDispatchResult> sendPhoneOtp({required String phone}) async {
-    return const OtpDispatchResult(
-      verificationId: 'mock_verification_id',
-      autoVerified: false,
-      autoOtpCode: '482910',
-    );
-  }
-
-  @override
-  Future<AppUser> verifyPhoneOtp({
-    required String phone,
-    required String otpCode,
-    String? verificationId,
-    required UserMode mode,
-    String? name,
+  Future<AppUser> loginFarmer({
+    required String username,
+    required String password,
     String? village,
     double? latitude,
     double? longitude,
   }) async {
-    return signInWithPhone(
-      phone: phone,
-      mode: mode,
-      name: name,
-      village: village,
-      latitude: latitude,
-      longitude: longitude,
+    final userErr = AuthValidator.validateUsername(
+      username,
+      disallowShopkeeper: true,
     );
+    if (userErr != null) throw StateError(userErr);
+    final passErr = AuthValidator.validatePassword(password);
+    if (passErr != null) throw StateError(passErr);
+
+    final clean = AuthValidator.normalizeUsername(username);
+    final account = _farmerAccounts[clean];
+    if (account == null || account.password != password) {
+      throw StateError('Incorrect username or password.');
+    }
+    final updated = account.user.copyWith(
+      village: village ?? account.user.village,
+      latitude: latitude ?? account.user.latitude,
+      longitude: longitude ?? account.user.longitude,
+    );
+    _farmerAccounts[clean] = _MockFarmerAccount(
+      user: updated,
+      password: account.password,
+    );
+    return updated;
   }
 
   @override
-  Future<AppUser> signInWithPhone({
+  Future<AppUser> registerFarmer({
+    required String username,
+    required String password,
+    required String name,
     required String phone,
-    required UserMode mode,
-    String? name,
-    String? village,
-    double? latitude,
-    double? longitude,
+    required String village,
+    required double latitude,
+    required double longitude,
   }) async {
-    final defaultLoc = AppConstants.presetLocations.first;
-    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    if (mode == UserMode.seller) {
-      // Match existing shop by phone or default to Raut Agro Agency for demo
-      final matchedShop = _shops.values.where((s) => s.phone == cleanPhone).firstOrNull;
-      final shopId = matchedShop?.id ?? 'shop_raut';
-      final shop = _shops[shopId]!;
-      return AppUser(
-        id: 'seller_$cleanPhone',
-        name: name?.trim().isNotEmpty == true ? name!.trim() : shop.ownerName,
-        phone: cleanPhone,
-        village: village ?? shop.village,
-        latitude: latitude ?? shop.latitude,
-        longitude: longitude ?? shop.longitude,
-        mode: UserMode.seller,
-        isGuest: false,
-        ownedShopId: shopId,
-      );
+    if (name.trim().isEmpty) {
+      throw StateError('Please enter your full name.');
+    }
+    final cleanPhone = AuthValidator.cleanPhoneDigits(phone);
+    if (cleanPhone.length != 10) {
+      throw StateError('Please enter a valid 10-digit mobile number.');
+    }
+    if (village.trim().isEmpty) {
+      throw StateError('Please enter your village / location.');
+    }
+    final userErr = AuthValidator.validateUsername(
+      username,
+      disallowShopkeeper: true,
+    );
+    if (userErr != null) throw StateError(userErr);
+    final passErr = AuthValidator.validatePassword(password);
+    if (passErr != null) throw StateError(passErr);
+
+    final clean = AuthValidator.normalizeUsername(username);
+    if (_farmerAccounts.containsKey(clean)) {
+      throw StateError('This username is already taken. Please login instead.');
     }
 
-    return AppUser(
-      id: cleanPhone == '9876543210' ? 'farmer_demo' : 'farmer_$cleanPhone',
-      name: (name != null && name.trim().isNotEmpty)
-          ? name.trim()
-          : 'Suresh Deshpande',
+    final user = AppUser(
+      id: 'farmer_$clean',
+      username: clean,
+      name: name.trim(),
       phone: cleanPhone,
-      village: village ?? defaultLoc.name,
-      latitude: latitude ?? defaultLoc.latitude,
-      longitude: longitude ?? defaultLoc.longitude,
+      village: village.trim(),
+      latitude: latitude,
+      longitude: longitude,
       mode: UserMode.farmer,
       isGuest: false,
+    );
+    _farmerAccounts[clean] = _MockFarmerAccount(user: user, password: password);
+    return user;
+  }
+
+  @override
+  Future<AppUser> loginShopkeeper({
+    required String username,
+    required String password,
+    String? village,
+    double? latitude,
+    double? longitude,
+  }) async {
+    if (!AuthValidator.isValidShopkeeperCredentials(
+      username: username,
+      password: password,
+    )) {
+      throw StateError('Invalid shopkeeper username or password.');
+    }
+    const shopId = 'shop_raut';
+    final shop = _shops[shopId]!;
+    return AppUser(
+      id: 'seller_shivshambhu',
+      username: 'shivshambhu',
+      name: AppConstants.shopkeeperUsername,
+      phone: shop.phone,
+      village: village ?? shop.village,
+      latitude: latitude ?? shop.latitude,
+      longitude: longitude ?? shop.longitude,
+      mode: UserMode.seller,
+      isGuest: false,
+      ownedShopId: shopId,
     );
   }
 
@@ -667,4 +721,11 @@ class MockBackendStore extends KrishistockRepository {
   Future<void> seedStarterCatalogForShop(String shopId) async {
     // Mock store already starts pre-populated with realistic seed data.
   }
+}
+
+class _MockFarmerAccount {
+  const _MockFarmerAccount({required this.user, required this.password});
+
+  final AppUser user;
+  final String password;
 }

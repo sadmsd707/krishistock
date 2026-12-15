@@ -10,6 +10,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/auth_validator.dart';
 import '../../core/utils/code_generator.dart';
 import '../../core/utils/distance_utils.dart';
 import '../../core/utils/product_media_helper.dart';
@@ -120,151 +121,262 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
     super.dispose();
   }
 
-  @override
-  Future<OtpDispatchResult> sendPhoneOtp({required String phone}) async {
-    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    final completer = Completer<OtpDispatchResult>();
+  String _mapAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'operation-not-allowed':
+        return 'Enable Email/Password sign-in in Firebase Console -> Authentication -> Sign-in method.';
+      case 'email-already-in-use':
+        return 'This username is already taken. Try logging in or pick another username.';
+      case 'weak-password':
+        return 'Password must be at least 6 characters.';
+      case 'invalid-email':
+        return 'Invalid username format. Use letters, numbers, dots, or underscores.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Incorrect username or password.';
+      case 'network-request-failed':
+        return 'Network error. Please check your internet connection.';
+      default:
+        return e.message ?? 'Authentication failed.';
+    }
+  }
 
-    await _auth.verifyPhoneNumber(
-      phoneNumber: '+91$cleanPhone',
-      timeout: const Duration(seconds: 60),
-      verificationCompleted: (credential) async {
-        await _auth.signInWithCredential(credential);
-        if (!completer.isCompleted) {
-          completer.complete(const OtpDispatchResult(autoVerified: true));
-        }
-      },
-      verificationFailed: (err) {
-        if (!completer.isCompleted) {
-          completer.completeError(
-            StateError(err.message ?? 'Phone verification failed.'),
-          );
-        }
-      },
-      codeSent: (verificationId, _) {
-        if (!completer.isCompleted) {
-          completer.complete(
-            OtpDispatchResult(verificationId: verificationId),
-          );
-        }
-      },
-      codeAutoRetrievalTimeout: (verificationId) {
-        if (!completer.isCompleted) {
-          completer.complete(
-            OtpDispatchResult(verificationId: verificationId),
-          );
-        }
-      },
-    );
-
-    return completer.future;
+  Future<String?> _getFcmTokenSafe() async {
+    try {
+      await _messaging.requestPermission(alert: true, badge: true, sound: true);
+      return await _messaging.getToken();
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
-  Future<AppUser> verifyPhoneOtp({
-    required String phone,
-    required String otpCode,
-    String? verificationId,
-    required UserMode mode,
-    String? name,
+  Future<AppUser> loginFarmer({
+    required String username,
+    required String password,
     String? village,
     double? latitude,
     double? longitude,
   }) async {
-    if (_auth.currentUser == null &&
-        verificationId != null &&
-        verificationId.isNotEmpty) {
-      final credential = PhoneAuthProvider.credential(
-        verificationId: verificationId,
-        smsCode: otpCode.trim(),
+    final userErr = AuthValidator.validateUsername(
+      username,
+      disallowShopkeeper: true,
+    );
+    if (userErr != null) throw StateError(userErr);
+    final passErr = AuthValidator.validatePassword(password);
+    if (passErr != null) throw StateError(passErr);
+
+    final clean = AuthValidator.normalizeUsername(username);
+    UserCredential cred;
+    try {
+      cred = await _auth.signInWithEmailAndPassword(
+        email: AuthValidator.emailForUsername(clean),
+        password: password,
       );
-      await _auth.signInWithCredential(credential);
+    } on FirebaseAuthException catch (e) {
+      throw StateError(_mapAuthError(e));
     }
 
-    return signInWithPhone(
-      phone: phone,
-      mode: mode,
-      name: name,
-      village: village,
-      latitude: latitude,
-      longitude: longitude,
+    final uid = cred.user?.uid ?? _auth.currentUser?.uid ?? clean;
+    final defaultLoc = AppConstants.presetLocations.first;
+    final userRef = _db.collection(FirestoreSchema.users).doc(uid);
+    final doc = await userRef.get();
+    final data = doc.data() ?? const <String, dynamic>{};
+    final geo = data['location'] as GeoPoint?;
+
+    final resolvedName = (data['name'] as String?)?.trim().isNotEmpty == true
+        ? (data['name'] as String).trim()
+        : clean;
+    final resolvedPhone = (data['phone'] as String?) ?? '';
+    final resolvedVillage =
+        (data['village'] as String?)?.trim().isNotEmpty == true
+            ? (data['village'] as String).trim()
+            : (village ?? defaultLoc.name);
+    final resolvedLat = geo?.latitude ?? latitude ?? defaultLoc.latitude;
+    final resolvedLng = geo?.longitude ?? longitude ?? defaultLoc.longitude;
+
+    final fcmToken = await _getFcmTokenSafe();
+    await userRef.set({
+      'username': clean,
+      'name': resolvedName,
+      'phone': resolvedPhone,
+      'village': resolvedVillage,
+      'mode': UserMode.farmer.name,
+      'location': GeoPoint(resolvedLat, resolvedLng),
+      if (fcmToken != null) 'fcmToken': fcmToken,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    return AppUser(
+      id: uid,
+      username: clean,
+      name: resolvedName,
+      phone: resolvedPhone,
+      village: resolvedVillage,
+      latitude: resolvedLat,
+      longitude: resolvedLng,
+      mode: UserMode.farmer,
+      isGuest: false,
     );
   }
 
   @override
-  Future<AppUser> signInWithPhone({
+  Future<AppUser> registerFarmer({
+    required String username,
+    required String password,
+    required String name,
     required String phone,
-    required UserMode mode,
-    String? name,
+    required String village,
+    required double latitude,
+    required double longitude,
+  }) async {
+    if (name.trim().isEmpty) {
+      throw StateError('Please enter your full name.');
+    }
+    final cleanPhone = AuthValidator.cleanPhoneDigits(phone);
+    if (cleanPhone.length != 10) {
+      throw StateError('Please enter a valid 10-digit mobile number.');
+    }
+    if (village.trim().isEmpty) {
+      throw StateError('Please enter your village / location.');
+    }
+    final userErr = AuthValidator.validateUsername(
+      username,
+      disallowShopkeeper: true,
+    );
+    if (userErr != null) throw StateError(userErr);
+    final passErr = AuthValidator.validatePassword(password);
+    if (passErr != null) throw StateError(passErr);
+
+    final clean = AuthValidator.normalizeUsername(username);
+    UserCredential cred;
+    try {
+      cred = await _auth.createUserWithEmailAndPassword(
+        email: AuthValidator.emailForUsername(clean),
+        password: password,
+      );
+    } on FirebaseAuthException catch (e) {
+      throw StateError(_mapAuthError(e));
+    }
+
+    final uid = cred.user?.uid ?? _auth.currentUser?.uid ?? clean;
+    final fcmToken = await _getFcmTokenSafe();
+    final trimmedName = name.trim();
+    final trimmedVillage = village.trim();
+
+    await _db.collection(FirestoreSchema.users).doc(uid).set({
+      'username': clean,
+      'name': trimmedName,
+      'phone': cleanPhone,
+      'village': trimmedVillage,
+      'mode': UserMode.farmer.name,
+      'location': GeoPoint(latitude, longitude),
+      if (fcmToken != null) 'fcmToken': fcmToken,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    return AppUser(
+      id: uid,
+      username: clean,
+      name: trimmedName,
+      phone: cleanPhone,
+      village: trimmedVillage,
+      latitude: latitude,
+      longitude: longitude,
+      mode: UserMode.farmer,
+      isGuest: false,
+    );
+  }
+
+  @override
+  Future<AppUser> loginShopkeeper({
+    required String username,
+    required String password,
     String? village,
     double? latitude,
     double? longitude,
   }) async {
-    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    final uid = _auth.currentUser?.uid ?? 'user_$cleanPhone';
+    if (!AuthValidator.isValidShopkeeperCredentials(
+      username: username,
+      password: password,
+    )) {
+      throw StateError('Invalid shopkeeper username or password.');
+    }
+
+    final email = AuthValidator.emailForUsername(AppConstants.shopkeeperUsername);
+    UserCredential cred;
+    try {
+      cred = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
+        try {
+          cred = await _auth.createUserWithEmailAndPassword(
+            email: email,
+            password: password,
+          );
+        } on FirebaseAuthException catch (createErr) {
+          throw StateError(_mapAuthError(createErr));
+        }
+      } else {
+        throw StateError(_mapAuthError(e));
+      }
+    }
+
+    final uid = cred.user?.uid ?? _auth.currentUser?.uid ?? 'shivshambhu';
     final defaultLoc = AppConstants.presetLocations.first;
     final lat = latitude ?? defaultLoc.latitude;
     final lng = longitude ?? defaultLoc.longitude;
     final locName = village ?? defaultLoc.name;
 
-    String? ownedShopId;
-    if (mode == UserMode.seller) {
-      final existingShop = await _db
-          .collection(FirestoreSchema.shops)
-          .where('ownerUid', isEqualTo: uid)
-          .limit(1)
-          .get();
+    String ownedShopId;
+    final existingShop = await _db
+        .collection(FirestoreSchema.shops)
+        .where('ownerUid', isEqualTo: uid)
+        .limit(1)
+        .get();
 
-      if (existingShop.docs.isNotEmpty) {
-        ownedShopId = existingShop.docs.first.id;
-      } else {
-        final newShopRef = _db.collection(FirestoreSchema.shops).doc('shop_$uid');
-        ownedShopId = newShopRef.id;
-        await newShopRef.set({
-          'ownerUid': uid,
-          'name': name?.trim().isNotEmpty == true
-              ? '${name!.trim()} Agro Agency'
-              : 'My Agro Kendra',
-          'ownerName': name?.trim().isNotEmpty == true
-              ? name!.trim()
-              : 'Shop Owner',
-          'phone': cleanPhone,
-          'address': locName,
-          'village': locName,
-          'licenseNo': '',
-          'gstNo': '',
-          'verified': false,
-          'location': GeoPoint(lat, lng),
-          'openHour': 8,
-          'closeHour': 20,
-          'timings': '08:00 AM - 08:00 PM',
-          'createdAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-      }
+    if (existingShop.docs.isNotEmpty) {
+      ownedShopId = existingShop.docs.first.id;
+    } else {
+      final shopRef = _db.collection(FirestoreSchema.shops).doc('shop_shivshambhu');
+      ownedShopId = shopRef.id;
+      await shopRef.set({
+        'ownerUid': uid,
+        'name': 'Shivshambhu Enterprises Agro',
+        'ownerName': AppConstants.shopkeeperUsername,
+        'phone': '',
+        'address': locName,
+        'village': locName,
+        'licenseNo': '',
+        'gstNo': '',
+        'verified': true,
+        'location': GeoPoint(lat, lng),
+        'openHour': 7,
+        'closeHour': 22,
+        'timings': '07:00 AM - 10:00 PM',
+        'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     }
 
-    final displayName = (name != null && name.trim().isNotEmpty)
-        ? name.trim()
-        : (mode == UserMode.seller ? 'Shopkeeper' : 'Farmer');
-
-    String? fcmToken;
-    try {
-      await _messaging.requestPermission(alert: true, badge: true, sound: true);
-      fcmToken = await _messaging.getToken();
-    } catch (_) {}
-
+    final fcmToken = await _getFcmTokenSafe();
     await _db.collection(FirestoreSchema.users).doc(uid).set({
-      'name': displayName,
-      'phone': cleanPhone,
+      'username': 'shivshambhu',
+      'name': AppConstants.shopkeeperUsername,
+      'phone': '',
       'village': locName,
-      'mode': mode.name,
+      'mode': UserMode.seller.name,
       'location': GeoPoint(lat, lng),
-      if (ownedShopId != null) 'ownedShopId': ownedShopId,
+      'ownedShopId': ownedShopId,
       if (fcmToken != null) 'fcmToken': fcmToken,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
 
-    if (ownedShopId != null && fcmToken != null) {
+    if (fcmToken != null) {
       await _db.collection(FirestoreSchema.shops).doc(ownedShopId).set({
         'fcmToken': fcmToken,
       }, SetOptions(merge: true));
@@ -272,12 +384,13 @@ class FirestoreKrishistockRepository extends KrishistockRepository {
 
     return AppUser(
       id: uid,
-      name: displayName,
-      phone: cleanPhone,
+      username: 'shivshambhu',
+      name: AppConstants.shopkeeperUsername,
+      phone: '',
       village: locName,
       latitude: lat,
       longitude: lng,
-      mode: mode,
+      mode: UserMode.seller,
       isGuest: false,
       ownedShopId: ownedShopId,
     );

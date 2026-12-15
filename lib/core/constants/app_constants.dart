@@ -90,6 +90,8 @@ class AppConstants {
   static const String appName = 'Krishistock';
   static const Duration holdDuration = Duration(hours: 3);
   static const double minTouchTarget = 48.0;
+  static const String shopkeeperUsername = 'Shivshambhu';
+  static const String shopkeeperPassword = r'Shivshambhu@123';
 
   static const Map<ProductCategory, List<String>> subCategoriesByCategory = {
     ProductCategory.seed: [

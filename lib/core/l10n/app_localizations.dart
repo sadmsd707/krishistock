@@ -49,38 +49,65 @@ class AppLocalizations {
   String get switchToFarmer => _tr('Switch to Farmer App', 'किसान ऐप पर जाएं', 'शेतकरी अ‍ॅपवर जा');
 
   // Auth & Location
-  String get loginTitle => _tr('Mobile Login', 'मोबाइल लॉगिन', 'मोबाईल लॉगिन');
+  String get loginTitle => _tr('Farmer Login', 'किसान लॉगिन', 'शेतकरी लॉगिन');
+  String get createAccountTitle => _tr(
+    'Create Farmer Account',
+    'नया किसान खाता बनाएं',
+    'नवीन शेतकरी खाते तयार करा',
+  );
+  String get sellerLoginTitle => _tr(
+    'Shopkeeper Login',
+    'दुकानदार लॉगिन',
+    'दुकानदार लॉगिन',
+  );
+  String get usernameLabel => _tr('Username', 'यूज़रनेम', 'युझरनेम');
+  String get passwordLabel => _tr('Password', 'पासवर्ड', 'पासवर्ड');
+  String get fullNameLabel => _tr('Full Name', 'पूरा नाम', 'पूर्ण नाव');
+  String get locationVillageLabel => _tr(
+    'Village / Location',
+    'गाँव / स्थान',
+    'गाव / ठिकाण',
+  );
+  String get loginButton => _tr('Login', 'लॉगिन करें', 'लॉगिन करा');
+  String get createAccountButton => _tr(
+    'Create Account',
+    'खाता बनाएं',
+    'खाते तयार करा',
+  );
+  String get loginAsShopkeeper => _tr(
+    'Login as Shopkeeper',
+    'दुकानदार के रूप में लॉगिन करें',
+    'दुकानदार म्हणून लॉगिन करा',
+  );
+  String get dontHaveAccountCreateNew => _tr(
+    "Don't have an account? Create new",
+    'खाता नहीं है? नया बनाएं',
+    'खाते नाही? नवीन तयार करा',
+  );
+  String get alreadyHaveAccountLogin => _tr(
+    'Already have an account? Login',
+    'पहले से खाता है? लॉगिन करें',
+    'आधीच खाते आहे का? लॉगिन करा',
+  );
   String get enterMobileHint => _tr(
-    'Enter 10-digit mobile number',
-    '10 अंकों का मोबाइल नंबर डालें',
-    '१० अंकी मोबाईल नंबर टाका',
+    '10-digit Phone Number',
+    '10 अंकों का मोबाइल नंबर',
+    '१० अंकी मोबाईल नंबर',
   );
   String get invalidMobile => _tr(
     'Please enter a valid 10-digit mobile number',
     'कृपया सही 10 अंकों का मोबाइल नंबर डालें',
     'कृपया बरोबर १० अंकी मोबाईल नंबर टाका',
   );
-  String get sendOtp => _tr('Send OTP', 'OTP भेजें', 'OTP पाठवा');
-  String get otpAutoVerifying => _tr(
-    'Auto-verifying SMS OTP...',
-    'SMS OTP स्वतः सत्यापित हो रहा है...',
-    'SMS OTP आपोआप तपासला जात आहे...',
+  String get enterNameError => _tr(
+    'Please enter your full name',
+    'कृपया अपना पूरा नाम लिखें',
+    'कृपया तुमचे पूर्ण नाव टाका',
   );
-  String get enterOtpHint => _tr(
-    'Enter 6-digit OTP',
-    '6 अंकों का OTP डालें',
-    '६ अंकी OTP टाका',
-  );
-  String get verifyAndContinue => _tr(
-    'Verify & Continue',
-    'सत्यापित करें और आगे बढ़ें',
-    'तपासा आणि पुढे जा',
-  );
-  String get autoVerifyNow => _tr('Auto-Verify OTP', 'OTP ऑटो-सत्यापित करें', 'OTP ऑटो-तपासा');
-  String get instantCarrierVerify => _tr(
-    'Instant Verify (No SMS)',
-    'तुरंत सत्यापन (बिना SMS)',
-    'त्वरित पडताळणी (SMS शिवाय)',
+  String get enterLocationError => _tr(
+    'Please enter your village / location',
+    'कृपया अपना गाँव / स्थान लिखें',
+    'कृपया तुमचे गाव / ठिकाण टाका',
   );
   String get browseWithoutLogin => _tr(
     'Browse without login',
@@ -88,9 +115,9 @@ class AppLocalizations {
     'लॉगिन न करता पहा',
   );
   String get loginRequiredToReserve => _tr(
-    'Quick mobile login is needed to hold stock',
-    'स्टॉक बुक करने के लिए मोबाइल लॉगिन आवश्यक है',
-    'साठा राखीव ठेवण्यासाठी मोबाईल लॉगिन आवश्यक आहे',
+    'Login or create account to reserve stock',
+    'स्टॉक बुक करने के लिए लॉगिन या नया खाता बनाएं',
+    'साठा राखीव ठेवण्यासाठी लॉगिन करा किंवा नवीन खाते बनवा',
   );
   String get yourLocation => _tr('Your Location', 'आपका स्थान', 'तुमचे ठिकाण');
   String get detectGps => _tr('Auto-detect via GPS', 'GPS से स्थान पहचानें', 'GPS ने ठिकाण शोधा');

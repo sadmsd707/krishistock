@@ -5,6 +5,11 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isPrimaryShopkeeper() {
+      return isSignedIn() &&
+        request.auth.token.email == 'shivshambhu@krishistock.app';
+    }
+
     function isShopOwner(shopId) {
       return isSignedIn() &&
         get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid;
@@ -15,18 +20,21 @@ service cloud.firestore {
     }
 
     match /shops/{shopId} {
-      // Only verified shops are publicly readable; unverified shops readable by their owner only.
+      // Only verified shops are publicly readable; owners and primary shopkeeper Shivshambhu can read unverified shops.
       allow read: if resource.data.verified == true ||
-        (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        isPrimaryShopkeeper();
 
       allow create: if isSignedIn() &&
         request.resource.data.ownerUid == request.auth.uid &&
-        request.resource.data.verified == false;
+        (request.resource.data.verified == false || isPrimaryShopkeeper());
 
-      // Sellers can update their profile/documents/FCM token, but cannot self-approve `verified`.
-      allow update: if isSignedIn() &&
-        resource.data.ownerUid == request.auth.uid &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified']);
+      // Shopkeepers can update profile/documents/FCM token; Shivshambhu may also manage verified status.
+      allow update: if isSignedIn() && (
+        isPrimaryShopkeeper() ||
+        (resource.data.ownerUid == request.auth.uid &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified']))
+      );
     }
 
     match /products/{productId} {
@@ -37,13 +45,14 @@ service cloud.firestore {
     match /inventory/{inventoryId} {
       allow read: if true;
       allow create, update: if isSignedIn() &&
-        isShopOwner(request.resource.data.shopId);
+        (isShopOwner(request.resource.data.shopId) || isPrimaryShopkeeper());
     }
 
     match /reservations/{reservationId} {
       allow read: if isSignedIn() && (
         resource.data.farmerId == request.auth.uid ||
-        isShopOwner(resource.data.shopId)
+        isShopOwner(resource.data.shopId) ||
+        isPrimaryShopkeeper()
       );
 
       allow create: if isSignedIn() &&
@@ -51,14 +60,16 @@ service cloud.firestore {
         request.resource.data.status == 'active' &&
         request.resource.data.qty > 0;
 
-      // Farmer may cancel own active hold; shop owner may mark active hold completed;
-      // either participant may mark an active hold expired once validTill passes (Spark free plan support).
+      // Farmer may cancel own active hold; shop owner or Shivshambhu may mark active hold completed;
+      // participants may mark an active hold expired once validTill passes (Spark free plan support).
       allow update: if isSignedIn() && resource.data.status == 'active' && (
         (resource.data.farmerId == request.auth.uid &&
           request.resource.data.status == 'cancelled') ||
-        (isShopOwner(resource.data.shopId) &&
+        ((isShopOwner(resource.data.shopId) || isPrimaryShopkeeper()) &&
           request.resource.data.status == 'completed') ||
-        ((resource.data.farmerId == request.auth.uid || isShopOwner(resource.data.shopId)) &&
+        ((resource.data.farmerId == request.auth.uid ||
+          isShopOwner(resource.data.shopId) ||
+          isPrimaryShopkeeper()) &&
           request.resource.data.status == 'expired' &&
           request.time >= resource.data.validTill)
       );
@@ -66,9 +77,13 @@ service cloud.firestore {
 
     match /posts/{postId} {
       allow read: if true;
-      allow create, update: if isSignedIn() &&
-        (isShopOwner(request.resource.data.shopId) ||
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']));
+      allow create: if isSignedIn() &&
+        (isShopOwner(request.resource.data.shopId) || isPrimaryShopkeeper());
+      allow update: if isSignedIn() && (
+        isShopOwner(request.resource.data.shopId) ||
+        isPrimaryShopkeeper() ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+      );
     }
   }
 }

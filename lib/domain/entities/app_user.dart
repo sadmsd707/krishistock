@@ -3,6 +3,7 @@ import '../../core/constants/app_constants.dart';
 class AppUser {
   const AppUser({
     required this.id,
+    this.username = '',
     required this.name,
     required this.phone,
     required this.village,
@@ -14,6 +15,7 @@ class AppUser {
   });
 
   final String id;
+  final String username;
   final String name;
   final String phone;
   final String village;
@@ -25,6 +27,7 @@ class AppUser {
 
   AppUser copyWith({
     String? id,
+    String? username,
     String? name,
     String? phone,
     String? village,
@@ -36,6 +39,7 @@ class AppUser {
   }) {
     return AppUser(
       id: id ?? this.id,
+      username: username ?? this.username,
       name: name ?? this.name,
       phone: phone ?? this.phone,
       village: village ?? this.village,

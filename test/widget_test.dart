@@ -14,10 +14,9 @@ void main() {
       final store = MockBackendStore();
       expect(store.getLiveStock('shop_raut', 'prod_urea'), 40);
 
-      final farmer = await store.signInWithPhone(
-        phone: '9876543210',
-        mode: UserMode.farmer,
-        name: 'Test Farmer',
+      final farmer = await store.loginFarmer(
+        username: 'suresh',
+        password: r'farmer123',
       );
 
       final result = await store.createReservation(
@@ -35,9 +34,9 @@ void main() {
 
     test('Cannot reserve more bags than live stock', () async {
       final store = MockBackendStore();
-      final farmer = await store.signInWithPhone(
-        phone: '9876543210',
-        mode: UserMode.farmer,
+      final farmer = await store.loginFarmer(
+        username: 'suresh',
+        password: r'farmer123',
       );
 
       expect(
@@ -55,9 +54,9 @@ void main() {
       'Handover verifies 4-digit booking code and deducts stock permanently',
       () async {
         final store = MockBackendStore();
-        final farmer = await store.signInWithPhone(
-          phone: '9876543210',
-          mode: UserMode.farmer,
+        final farmer = await store.loginFarmer(
+          username: 'suresh',
+          password: r'farmer123',
         );
 
         final resResult = await store.createReservation(
@@ -120,6 +119,50 @@ void main() {
       expect(FirebaseConfig.isFirebaseInitialized, isFalse);
     });
 
+    test('Farmer registration and Shopkeeper Shivshambhu login validation', () async {
+      final store = MockBackendStore();
+
+      final newFarmer = await store.registerFarmer(
+        username: 'ramesh_kisan',
+        password: r'pass1234',
+        name: 'Ramesh Jadhav',
+        phone: '9822334455',
+        village: 'Niphad, Nashik',
+        latitude: 20.0751,
+        longitude: 74.1066,
+      );
+      expect(newFarmer.username, 'ramesh_kisan');
+      expect(newFarmer.village, 'Niphad, Nashik');
+
+      await expectLater(
+        () => store.registerFarmer(
+          username: 'Shivshambhu',
+          password: r'pass1234',
+          name: 'Test',
+          phone: '9822334455',
+          village: 'Sinnar',
+          latitude: 19.8,
+          longitude: 74.0,
+        ),
+        throwsStateError,
+      );
+
+      await expectLater(
+        () => store.loginShopkeeper(
+          username: 'Shivshambhu',
+          password: 'wrongpassword',
+        ),
+        throwsStateError,
+      );
+
+      final shopkeeper = await store.loginShopkeeper(
+        username: 'Shivshambhu',
+        password: r'Shivshambhu@123',
+      );
+      expect(shopkeeper.mode, UserMode.seller);
+      expect(shopkeeper.ownedShopId, isNotNull);
+    });
+
     test('Every category has at least 10 priced items with product images', () {
       final store = MockBackendStore();
       final products = store.getAllProducts();
@@ -167,6 +210,21 @@ void main() {
 
         expect(find.text('Krishistock'), findsOneWidget);
         expect(find.text('© 2026 Shivshambhu Enterprises'), findsOneWidget);
+
+        // Verify Farmer Login + "Don't have an account? Create new" form fields
+        final createNewBtn = find.text("Don't have an account? Create new");
+        await tester.ensureVisible(createNewBtn);
+        await tester.tap(createNewBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Create Farmer Account'), findsOneWidget);
+        expect(find.text('Full Name'), findsOneWidget);
+        expect(find.text('10-digit Phone Number'), findsOneWidget);
+        expect(find.text('Village / Location'), findsOneWidget);
+        final alreadyBtn = find.text('Already have an account? Login');
+        await tester.ensureVisible(alreadyBtn);
+        await tester.tap(alreadyBtn);
+        await tester.pumpAndSettle();
+
         final browseBtn = find.text('Browse without login');
         await tester.ensureVisible(browseBtn);
         await tester.tap(browseBtn);
@@ -227,16 +285,15 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('Quick mobile login is needed to hold stock'),
+          find.text('Login or create account to reserve stock'),
           findsOneWidget,
         );
         await tester.tap(find.text('Demo'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Verify & Continue'));
-        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
         await tester.pumpAndSettle();
         expect(
-          find.text('Quick mobile login is needed to hold stock'),
+          find.text('Login or create account to reserve stock'),
           findsNothing,
         );
         expect(find.text('Booking Code'), findsOneWidget);
@@ -270,10 +327,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('प्रोफाइल'), findsOneWidget);
 
-        // Switch to Seller Mode
+        // Switch to Seller Mode -> authenticate via Shopkeeper dialog
         final sellerSwitch = find.text('विक्रेता अ‍ॅपवर जा');
         await tester.ensureVisible(sellerSwitch);
         await tester.tap(sellerSwitch);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Demo'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('दुकानदार म्हणून लॉगिन करा'));
         await tester.pumpAndSettle();
 
         // Seller tabs in Marathi: साठा | बुकिंग | पडताळणी

@@ -6,6 +6,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/l10n/locale_provider.dart';
 import '../../../core/widgets/krishistock_logo.dart';
 import '../../onboarding/login_location_screen.dart';
+import '../../onboarding/widgets/auth_forms.dart';
 import '../../providers/app_providers.dart';
 import '../../seller/seller_shell.dart';
 
@@ -88,7 +89,12 @@ class _FarmerProfileScreenState extends ConsumerState<FarmerProfileScreen> {
                         Text(
                           session.isGuest
                               ? session.locationName
-                              : '+91 ${session.user?.phone ?? ''}',
+                              : [
+                                  if (session.user?.username.isNotEmpty == true)
+                                    '@${session.user!.username}',
+                                  if (session.user?.phone.isNotEmpty == true)
+                                    '+91 ${session.user!.phone}',
+                                ].join(' • '),
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -202,13 +208,25 @@ class _FarmerProfileScreenState extends ConsumerState<FarmerProfileScreen> {
 
           const SizedBox(height: 16),
 
-          // Switch to Seller App Mode
+          // Switch to Seller App Mode (requires Shopkeeper login)
           OutlinedButton.icon(
             onPressed: () async {
-              await ref
-                  .read(sessionProvider.notifier)
-                  .switchMode(UserMode.seller);
-              if (!context.mounted) return;
+              final authenticated = await showDialog<bool>(
+                context: context,
+                builder: (dialogCtx) => Dialog(
+                  insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: SingleChildScrollView(
+                      child: ShopkeeperAuthForm(
+                        onAuthenticated: () =>
+                            Navigator.of(dialogCtx).pop(true),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+              if (authenticated != true || !context.mounted) return;
               Navigator.of(context).pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const SellerShell()),
                 (_) => false,

@@ -13,8 +13,8 @@ import '../../../core/widgets/agro_product_art.dart';
 import '../../../core/widgets/quantity_stepper.dart';
 import '../../../core/widgets/stock_status_chip.dart';
 import '../../../core/widgets/verified_badge.dart';
-import '../../../data/firebase/firebase_config.dart';
 import '../../../domain/entities/reservation.dart';
+import '../../onboarding/widgets/auth_forms.dart';
 import '../../providers/app_providers.dart';
 import 'my_holds_screen.dart';
 
@@ -84,7 +84,7 @@ class _ShopDetailHoldScreenState extends ConsumerState<ShopDetailHoldScreen> {
     var session = ref.read(sessionProvider);
 
     if (session.user == null || session.isGuest) {
-      final loggedIn = await _QuickPhoneLoginSheet.show(context, ref);
+      final loggedIn = await _QuickFarmerAuthSheet.show(context);
       if (!loggedIn) return;
       session = ref.read(sessionProvider);
     }
@@ -758,109 +758,16 @@ class _HoldConfirmationCard extends StatelessWidget {
   }
 }
 
-class _QuickPhoneLoginSheet extends StatefulWidget {
-  const _QuickPhoneLoginSheet({required this.ref});
+class _QuickFarmerAuthSheet extends StatelessWidget {
+  const _QuickFarmerAuthSheet();
 
-  final WidgetRef ref;
-
-  static Future<bool> show(BuildContext context, WidgetRef ref) async {
+  static Future<bool> show(BuildContext context) async {
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _QuickPhoneLoginSheet(ref: ref),
+      builder: (_) => const _QuickFarmerAuthSheet(),
     );
     return result ?? false;
-  }
-
-  @override
-  State<_QuickPhoneLoginSheet> createState() => _QuickPhoneLoginSheetState();
-}
-
-class _QuickPhoneLoginSheetState extends State<_QuickPhoneLoginSheet> {
-  final TextEditingController _phoneCtrl = TextEditingController();
-  final TextEditingController _nameCtrl = TextEditingController();
-  final TextEditingController _otpCtrl = TextEditingController();
-  bool _otpSent = false;
-  String? _verificationId;
-  bool _verifying = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _phoneCtrl.dispose();
-    _nameCtrl.dispose();
-    _otpCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _sendOtpOrQuickSignIn() async {
-    final l10n = AppLocalizations.of(context);
-    final digits = _phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.length != 10) {
-      setState(() => _error = l10n.invalidMobile);
-      return;
-    }
-
-    if (!FirebaseConfig.isFirebaseInitialized) {
-      setState(() {
-        _error = null;
-        _verifying = true;
-      });
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      await widget.ref.read(sessionProvider.notifier).loginWithPhone(
-            phone: digits,
-            mode: UserMode.farmer,
-            name: _nameCtrl.text,
-          );
-      if (mounted) {
-        Navigator.of(context).pop(true);
-      }
-      return;
-    }
-
-    setState(() {
-      _error = null;
-      _verifying = true;
-    });
-    try {
-      if (!_otpSent) {
-        final dispatch = await widget.ref
-            .read(sessionProvider.notifier)
-            .sendPhoneOtp(phone: digits);
-        if (!mounted) return;
-        if (dispatch.autoVerified) {
-          await widget.ref.read(sessionProvider.notifier).verifyPhoneOtp(
-                phone: digits,
-                otpCode: '',
-                mode: UserMode.farmer,
-                name: _nameCtrl.text,
-              );
-          if (mounted) Navigator.of(context).pop(true);
-          return;
-        }
-        setState(() {
-          _verificationId = dispatch.verificationId;
-          _otpSent = true;
-          _verifying = false;
-        });
-      } else {
-        await widget.ref.read(sessionProvider.notifier).verifyPhoneOtp(
-              phone: digits,
-              otpCode: _otpCtrl.text,
-              verificationId: _verificationId,
-              mode: UserMode.farmer,
-              name: _nameCtrl.text,
-            );
-        if (mounted) Navigator.of(context).pop(true);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _verifying = false;
-          _error = e.toString();
-        });
-      }
-    }
   }
 
   @override
@@ -874,71 +781,11 @@ class _QuickPhoneLoginSheetState extends State<_QuickPhoneLoginSheet> {
           top: 18,
           bottom: MediaQuery.of(context).viewInsets.bottom + 20,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              l10n.loginRequiredToReserve,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _nameCtrl,
-              decoration: InputDecoration(
-                labelText: l10n.farmerName,
-                hintText: 'Suresh Deshpande',
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _phoneCtrl,
-              keyboardType: TextInputType.phone,
-              maxLength: 10,
-              decoration: InputDecoration(
-                labelText: l10n.enterMobileHint,
-                prefixText: '+91 ',
-                counterText: '',
-                errorText: _error,
-                suffixIcon: FirebaseConfig.isFirebaseInitialized
-                    ? null
-                    : TextButton(
-                        onPressed: () => _phoneCtrl.text = '9876543210',
-                        child: const Text('Demo'),
-                      ),
-              ),
-            ),
-            if (_otpSent) ...[
-              const SizedBox(height: 10),
-              TextField(
-                controller: _otpCtrl,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                decoration: InputDecoration(
-                  labelText: l10n.enterOtpHint,
-                  counterText: '',
-                ),
-              ),
-            ],
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: _verifying ? null : _sendOtpOrQuickSignIn,
-              child: _verifying
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.charcoal,
-                      ),
-                    )
-                  : Text(
-                      FirebaseConfig.isFirebaseInitialized && !_otpSent
-                          ? l10n.sendOtp
-                          : l10n.verifyAndContinue,
-                    ),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: FarmerAuthForm(
+            titleOverride: l10n.loginRequiredToReserve,
+            onAuthenticated: () => Navigator.of(context).pop(true),
+          ),
         ),
       ),
     );

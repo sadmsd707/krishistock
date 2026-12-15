@@ -36,7 +36,8 @@
 
 ### Farmer App
 1. **Login & Location**:
-   - 10-digit mobile OTP login (supports Firebase Phone Auth SMS OTP and optional carrier-verified FPNV) plus **Browse without login** (authentication enforced only when reserving).
+   - **Farmer Login / Create Account**: Username & password authentication backed by Firebase Auth, plus `"Don't have an account? Create new"` collecting Full Name, 10-digit Phone Number, Location/Village, Username, and Password, along with **Browse without login** (authentication enforced when reserving).
+   - **Shopkeeper Login**: Dedicated shopkeeper portal credentials (`Shivshambhu`).
    - GPS auto-detection (`geolocator`) with manual village/location selector ([`LocationPickerSheet`](lib/presentation/farmer/widgets/location_picker_sheet.dart)).
 2. **5-Tab Bottom Navigation**: `Seeds` | `Fertilizers` | `Pesticides` | `Herbicides` | `Nearby Shops`.
 3. **Top App Bar** ([`FarmerTopBar`](lib/presentation/farmer/widgets/farmer_top_bar.dart)): Current location + change button, `"Search by need"` query bar (`Urea`, `Confidor`, etc.), and quick actions for **My Holds** and **Profile**.
@@ -78,6 +79,7 @@ Krushi/
 │   │   ├── theme/
 │   │   │   └── app_theme.dart                   # Light Material 3 theme (no blue/purple)
 │   │   ├── utils/
+│   │   │   ├── auth_validator.dart              # Username, password & shopkeeper credential rules
 │   │   │   ├── code_generator.dart              # 4-digit booking code generator
 │   │   │   ├── distance_utils.dart              # Haversine distance calculator (km)
 │   │   │   ├── product_media_helper.dart        # Maps products/sub-categories to studio asset images
@@ -100,13 +102,15 @@ Krushi/
 │   │   └── firebase/
 │   │       ├── firebase_config.dart             # Firebase initialization with safe mock fallback
 │   │       ├── firebase_repositories.dart       # Core Firestore transaction & FCM helpers
-│   │       ├── firestore_krishistock_repository.dart # Live Firestore sync, OTP auth & Spark fallbacks
-│   │       └── pnv_service.dart                 # Android Firebase Phone Number Verification channel client
+│   │       ├── firestore_krishistock_repository.dart # Live Firestore sync, auth & Spark fallbacks
+│   │       └── pnv_service.dart                 # Optional Android FPNV channel client
 │   └── presentation/
 │       ├── providers/
 │       │   └── app_providers.dart               # Repository, session, location & clock providers
 │       ├── onboarding/
-│       │   └── login_location_screen.dart       # Mobile OTP + Browse without login + GPS/manual village
+│       │   ├── login_location_screen.dart       # Farmer & Shopkeeper login + GPS/manual village
+│       │   └── widgets/
+│       │       └── auth_forms.dart              # Shared Farmer login/register & Shopkeeper forms
 │       ├── farmer/
 │       │   ├── farmer_shell.dart                # 5-tab navigation shell
 │       │   ├── tabs/                            # CategoryFeedTab, NearbyShopsTab
@@ -143,8 +147,8 @@ Krushi/
 
 | Collection | Key Fields | Notes |
 | --- | --- | --- |
-| `users/{userId}` | `name`, `phone`, `village`, `mode`, `fcmToken`, `updatedAt` | Readable/writable only by authenticated owner |
-| `shops/{shopId}` | `ownerUid`, `ownerName`, `licenseNo`, `gstNo`, `verified`, `location` (`GeoPoint`), `timings`, `fcmToken` | Farmers can only query/view shops where `verified == true`; sellers cannot self-approve `verified` |
+| `users/{userId}` | `username`, `name`, `phone`, `village`, `mode`, `fcmToken`, `updatedAt` | Readable/writable only by authenticated owner |
+| `shops/{shopId}` | `ownerUid`, `ownerName`, `licenseNo`, `gstNo`, `verified`, `location` (`GeoPoint`), `timings`, `fcmToken` | Farmers see only `verified == true` shops; `Shivshambhu` can manage shop status |
 | `products/{productId}` | `name`, `category` (`seed` \| `fertilizer` \| `pesticide` \| `herbicide`), `subCategory`, `packSize`, `unit`, `barcode` | Public catalog readable by all users |
 | `inventory/{shopId}_{productId}` | `shopId`, `productId`, `stock`, `price`, `updatedAt` | Updated only by owning seller |
 | `reservations/{reservationId}` | `farmerId`, `farmerName`, `shopId`, `productId`, `qty`, `code`, `status` (`active` \| `completed` \| `expired` \| `cancelled`), `validTill` | Created inside an atomic Firestore `runTransaction` |
@@ -182,14 +186,14 @@ flutter run
 
 ### Option 2: Live Firebase — Spark (Free) Plan
 
-Works without a billing card using **Firebase Phone Auth (SMS OTP)** and **Cloud Firestore**:
+Works without a billing card using **Firebase Email/Password Auth** (backing Username & Password login cleanly) and **Cloud Firestore**:
 
 1. **Prepare local config files** (kept gitignored):
    - Copy `.env.example` to `.env` and fill in `FIREBASE_*` values from Firebase Console (with `USE_LIVE_FIREBASE=true` and `ENABLE_FPNV=false`).
    - Copy `.firebaserc.example` to `.firebaserc` with your Firebase project ID.
    - Download `google-services.json` into `android/app/google-services.json`.
 2. **Configure Firebase Console**:
-   - Under **Authentication → Sign-in method**, enable **Phone**.
+   - Under **Authentication → Sign-in method**, enable **Email/Password** (used behind the scenes for Username & Password login on Spark).
    - Under **Project settings → Your Android app** (`com.krishistock.krishistock`), add your debug and release **SHA-1** and **SHA-256** fingerprints, then re-download `google-services.json`.
 3. **Deploy Firestore security rules and composite indexes**:
    ```powershell
@@ -200,7 +204,7 @@ Works without a billing card using **Firebase Phone Auth (SMS OTP)** and **Cloud
    flutter pub get
    flutter run --dart-define-from-file=.env
    ```
-5. **Initial Seller Onboarding**: Sign in as a Seller, set `verified: true` on the shop document in Firestore Console, and tap **Load Starter Agro Catalog (40 Products)** on the Seller Stock Dashboard.
+5. **Initial Seller Onboarding**: Sign in via **I am a Shopkeeper** (`Shivshambhu`) and tap **Load Starter Agro Catalog (40 Products)** on the Seller Stock Dashboard.
 
 > **Spark Plan Behavior**: Active holds past `validTill` are expired client-side (`expireStaleReservations`) within [`firestore.rules`](firestore.rules), and local document picks fall back gracefully when Firebase Storage is not enabled.
 
@@ -246,7 +250,7 @@ Upgrading Firebase to the Blaze plan enables Cloud Functions, Firebase Storage m
 
 ## Testing & Verification
 
-Run static analysis and the 8 unit & UI flow tests in [`test/widget_test.dart`](test/widget_test.dart):
+Run static analysis and the unit & UI flow tests in [`test/widget_test.dart`](test/widget_test.dart):
 
 ```powershell
 flutter analyze
